@@ -1,12 +1,10 @@
 const express = require('express');
 const router = new express.Router();
-const registrationRateLimiter = require('../../middleware/rate-limit-registration');
 const loginRateLimiter = require('../../middleware/rate-limit-login');
 const requireMerchantAuth = require('../../middleware/require-merchant-auth');
 const { beforeCheckTestAccount } = require('../../route-hooks/comme');
 const {
     handleGetEcpayRequest,
-    handleCreateEcpaySettingRequest,
     handleGetEcpayMerchantRequest,
     handleGetEcpayDonationsRequest,
     handleGetEcpayDonationsPublicRequest,
@@ -19,7 +17,6 @@ const {
     handleGetPayuniNotifyRequest,
     handleCreateDonatePayuniRequest,
     handleCreateDonateOpayRequest,
-    handleCreatePayuniSettingRequest,
     handlePatchEcpayThemeRequest,
     handleListCrowdfundingPagesRequest,
     handleGetCrowdfundingPageRequest,
@@ -37,19 +34,9 @@ const {
 //綠界notify回調
 router.post('/ecpay/id=:merchantId', handleGetEcpayRequest);
 
-//建立綠界商店設定
-router.post(
-    '/ecpay/setting',
-    registrationRateLimiter,
-    handleCreateEcpaySettingRequest
-);
-
-//建立PAYUNi商店設定
-router.post(
-    '/payuni/setting',
-    registrationRateLimiter,
-    handleCreatePayuniSettingRequest
-);
+// 建立商店只有一個入口：POST /me/merchants（必須 Google 登入，建立者即擁有者）。
+// 舊的未登入建店 API（/ecpay/setting、/payuni/setting）已移除，
+// 不要再加回不需登入就能建店的路由。
 
 // 取得商戶是否存在。回傳 totpEnabled／googleBound，等於告訴呼叫端哪些商店
 // 還沒遷移到 Google（可猜 TOTP 的目標），所以要跟登入端點一樣限流

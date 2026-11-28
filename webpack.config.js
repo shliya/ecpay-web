@@ -10,7 +10,6 @@ module.exports = {
         index: path.resolve(__dirname, 'app/index.js'),
         login: path.resolve(__dirname, 'app/login.js'),
         totpSetup: path.resolve(__dirname, 'app/totp-setup.js'),
-        ecpaySettings: path.resolve(__dirname, 'app/ecpay-setting.js'),
         settings: path.resolve(__dirname, 'app/settings.js'),
         event: path.resolve(__dirname, 'app/event.js'),
         eventList: path.resolve(__dirname, 'app/event-list.js'),
@@ -122,21 +121,6 @@ module.exports = {
             template: path.resolve(__dirname, 'app/templates/totp-setup.html'),
             filename: 'totp-setup.html',
             chunks: ['totpSetup'],
-            inject: true,
-            scriptLoading: 'defer',
-            minify: {
-                removeComments: true,
-                collapseWhitespace: true,
-            },
-            cache: false,
-        }),
-        new HtmlWebpackPlugin({
-            template: path.resolve(
-                __dirname,
-                'app/templates/ecpay-setting.html'
-            ),
-            filename: 'ecpay-setting.html',
-            chunks: ['ecpaySettings'],
             inject: true,
             scriptLoading: 'defer',
             minify: {
