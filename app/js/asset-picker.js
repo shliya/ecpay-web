@@ -21,17 +21,24 @@ import {
     validateImageFile,
 } from './asset-api.js';
 
-const PAGE_SIZE = 30;
+const ASSETS_PER_PAGE = 30;
 
-function el(tag, className, text) {
-    const node = document.createElement(tag);
+/** 建立元素並設定 class 與文字（一律用 textContent，不用 innerHTML） */
+function createElement(tagName, className, textContent) {
+    const element = document.createElement(tagName);
     if (className) {
-        node.className = className;
+        element.className = className;
     }
-    if (text != null) {
-        node.textContent = text;
+    if (textContent != null) {
+        element.textContent = textContent;
     }
-    return node;
+    return element;
+}
+
+function createButton(className, textContent) {
+    const button = createElement('button', className, textContent);
+    button.type = 'button';
+    return button;
 }
 
 function formatBytes(bytes) {
@@ -47,189 +54,218 @@ function formatBytes(bytes) {
  */
 export function openAssetPicker({ merchantId, title = '選擇圖片' }) {
     return new Promise(resolve => {
-        const mid = String(merchantId || '').trim();
-        const previousFocus = document.activeElement;
+        const trimmedMerchantId = String(merchantId || '').trim();
+        const previouslyFocusedElement = document.activeElement;
 
-        let items = [];
-        let total = 0;
-        let selectedId = null;
-        let busy = false;
+        let loadedAssets = [];
+        let totalAssetCount = 0;
+        let selectedAssetId = null;
+        let isBusy = false;
 
         // ---------- 結構 ----------
-        const backdrop = el('div', 'ap-backdrop');
-        const dialog = el('div', 'ap-dialog');
+        const backdrop = createElement('div', 'ap-backdrop');
+        const dialog = createElement('div', 'ap-dialog');
         dialog.setAttribute('role', 'dialog');
         dialog.setAttribute('aria-modal', 'true');
         dialog.setAttribute('aria-labelledby', 'apTitle');
 
-        const header = el('div', 'ap-header');
-        const heading = el('h2', 'ap-title', title);
+        const header = createElement('div', 'ap-header');
+        const heading = createElement('h2', 'ap-title', title);
         heading.id = 'apTitle';
-        const closeBtn = el('button', 'ap-icon-btn', '×');
-        closeBtn.type = 'button';
-        closeBtn.setAttribute('aria-label', '關閉');
-        header.append(heading, closeBtn);
+        const closeButton = createButton('ap-icon-btn', '×');
+        closeButton.setAttribute('aria-label', '關閉');
+        header.append(heading, closeButton);
 
-        const fileInput = el('input');
+        const fileInput = createElement('input');
         fileInput.type = 'file';
         fileInput.accept = ACCEPT_IMAGE_TYPES;
         fileInput.multiple = true;
         fileInput.hidden = true;
 
-        const dropzone = el('button', 'ap-dropzone');
-        dropzone.type = 'button';
+        const dropzone = createButton('ap-dropzone');
         dropzone.append(
-            el('span', 'ap-dropzone-main', '點擊或拖曳圖片到這裡上傳'),
-            el('span', 'ap-dropzone-sub', 'PNG／JPG／GIF／WebP，單張 5MB 以內')
+            createElement(
+                'span',
+                'ap-dropzone-main',
+                '點擊或拖曳圖片到這裡上傳'
+            ),
+            createElement(
+                'span',
+                'ap-dropzone-sub',
+                'PNG／JPG／GIF／WebP，單張 5MB 以內'
+            )
         );
 
-        const status = el('p', 'ap-status');
-        status.setAttribute('role', 'status');
-        status.setAttribute('aria-live', 'polite');
+        const statusMessage = createElement('p', 'ap-status');
+        statusMessage.setAttribute('role', 'status');
+        statusMessage.setAttribute('aria-live', 'polite');
 
-        const usage = el('p', 'ap-usage');
-        const grid = el('ul', 'ap-grid');
-        grid.setAttribute('aria-label', '我的圖庫');
-        const moreBtn = el(
-            'button',
+        const usageText = createElement('p', 'ap-usage');
+        const assetGrid = createElement('ul', 'ap-grid');
+        assetGrid.setAttribute('aria-label', '我的圖庫');
+        const loadMoreButton = createButton(
             'ap-btn ap-btn--ghost ap-more',
             '載入更多'
         );
-        moreBtn.type = 'button';
-        moreBtn.hidden = true;
+        loadMoreButton.hidden = true;
 
-        const footer = el('div', 'ap-footer');
-        const deleteBtn = el('button', 'ap-btn ap-btn--danger', '刪除');
-        deleteBtn.type = 'button';
-        deleteBtn.disabled = true;
-        const spacer = el('span', 'ap-spacer');
-        const cancelBtn = el('button', 'ap-btn ap-btn--ghost', '取消');
-        cancelBtn.type = 'button';
-        const confirmBtn = el('button', 'ap-btn ap-btn--primary', '使用這張');
-        confirmBtn.type = 'button';
-        confirmBtn.disabled = true;
-        footer.append(deleteBtn, spacer, cancelBtn, confirmBtn);
+        const footer = createElement('div', 'ap-footer');
+        const deleteButton = createButton('ap-btn ap-btn--danger', '刪除');
+        deleteButton.disabled = true;
+        const footerSpacer = createElement('span', 'ap-spacer');
+        const cancelButton = createButton('ap-btn ap-btn--ghost', '取消');
+        const confirmButton = createButton(
+            'ap-btn ap-btn--primary',
+            '使用這張'
+        );
+        confirmButton.disabled = true;
+        footer.append(deleteButton, footerSpacer, cancelButton, confirmButton);
 
-        const body = el('div', 'ap-body');
-        body.append(dropzone, status, usage, grid, moreBtn);
-        dialog.append(header, body, footer, fileInput);
+        const dialogBody = createElement('div', 'ap-body');
+        dialogBody.append(
+            dropzone,
+            statusMessage,
+            usageText,
+            assetGrid,
+            loadMoreButton
+        );
+        dialog.append(header, dialogBody, footer, fileInput);
         backdrop.append(dialog);
         document.body.append(backdrop);
         document.body.classList.add('ap-lock');
 
         // ---------- 狀態 ----------
-        function setStatus(message, kind = '') {
-            status.textContent = message || '';
-            status.dataset.kind = kind;
+        /** @param {'' | 'ok' | 'error'} statusKind */
+        function showStatus(message, statusKind = '') {
+            statusMessage.textContent = message || '';
+            statusMessage.dataset.kind = statusKind;
         }
 
-        function selectedAsset() {
-            return items.find(a => a.id === selectedId) || null;
+        function getSelectedAsset() {
+            return (
+                loadedAssets.find(asset => asset.id === selectedAssetId) || null
+            );
         }
 
-        function updateFooter() {
-            const has = Boolean(selectedAsset());
-            confirmBtn.disabled = !has || busy;
-            deleteBtn.disabled = !has || busy;
+        function updateFooterButtons() {
+            const hasSelection = Boolean(getSelectedAsset());
+            confirmButton.disabled = !hasSelection || isBusy;
+            deleteButton.disabled = !hasSelection || isBusy;
         }
 
-        function renderUsage(u) {
-            if (!u) {
-                usage.textContent = '';
+        function renderUsage(usageInfo) {
+            if (!usageInfo) {
+                usageText.textContent = '';
                 return;
             }
-            usage.textContent = `已使用 ${u.count}／${u.maxCount} 張，${formatBytes(u.bytes)}／${formatBytes(u.maxBytes)}`;
+            usageText.textContent =
+                `已使用 ${usageInfo.count}／${usageInfo.maxCount} 張，` +
+                `${formatBytes(usageInfo.bytes)}／${formatBytes(usageInfo.maxBytes)}`;
         }
 
-        function renderGrid() {
-            grid.replaceChildren();
-            if (items.length === 0) {
-                grid.append(el('li', 'ap-empty', '圖庫還是空的，先上傳一張吧'));
-            }
-            for (const asset of items) {
-                const li = el('li', 'ap-cell');
-                const btn = el('button', 'ap-thumb');
-                btn.type = 'button';
-                btn.setAttribute(
-                    'aria-pressed',
-                    String(asset.id === selectedId)
+        function renderAssetGrid() {
+            assetGrid.replaceChildren();
+            if (loadedAssets.length === 0) {
+                assetGrid.append(
+                    createElement(
+                        'li',
+                        'ap-empty',
+                        '圖庫還是空的，先上傳一張吧'
+                    )
                 );
-                btn.title = asset.originalName || '';
-                const img = el('img');
-                img.src = asset.url;
-                img.alt = asset.originalName || '圖片';
-                img.loading = 'lazy';
-                img.decoding = 'async';
-                btn.append(img);
-                btn.addEventListener('click', () => {
-                    selectedId = asset.id;
-                    renderGrid();
-                    updateFooter();
-                });
-                btn.addEventListener('dblclick', () => finish(asset.url));
-                li.append(btn);
-                grid.append(li);
             }
-            moreBtn.hidden = items.length >= total;
+            for (const asset of loadedAssets) {
+                const listItem = createElement('li', 'ap-cell');
+                const thumbButton = createButton('ap-thumb');
+                thumbButton.setAttribute(
+                    'aria-pressed',
+                    String(asset.id === selectedAssetId)
+                );
+                thumbButton.title = asset.originalName || '';
+                const thumbImage = createElement('img');
+                thumbImage.src = asset.url;
+                thumbImage.alt = asset.originalName || '圖片';
+                thumbImage.loading = 'lazy';
+                thumbImage.decoding = 'async';
+                thumbButton.append(thumbImage);
+                thumbButton.addEventListener('click', () => {
+                    selectedAssetId = asset.id;
+                    renderAssetGrid();
+                    updateFooterButtons();
+                });
+                thumbButton.addEventListener('dblclick', () =>
+                    closePicker(asset.url)
+                );
+                listItem.append(thumbButton);
+                assetGrid.append(listItem);
+            }
+            loadMoreButton.hidden = loadedAssets.length >= totalAssetCount;
         }
 
-        async function loadPage(offset) {
+        async function loadAssets(offset) {
             try {
-                const result = await listAssets(mid, {
-                    limit: PAGE_SIZE,
+                const result = await listAssets(trimmedMerchantId, {
+                    limit: ASSETS_PER_PAGE,
                     offset,
                 });
-                items =
-                    offset === 0 ? result.items : items.concat(result.items);
-                total = result.total;
+                loadedAssets =
+                    offset === 0
+                        ? result.items
+                        : loadedAssets.concat(result.items);
+                totalAssetCount = result.total;
                 renderUsage(result.usage);
-                renderGrid();
+                renderAssetGrid();
             } catch (error) {
-                setStatus(error.message, 'error');
+                showStatus(error.message, 'error');
             }
         }
 
-        async function handleFiles(fileList) {
+        async function uploadFiles(fileList) {
             const files = Array.from(fileList || []);
-            if (files.length === 0 || busy) {
+            if (files.length === 0 || isBusy) {
                 return;
             }
-            busy = true;
-            updateFooter();
-            let lastId = null;
-            let failed = 0;
-            for (let i = 0; i < files.length; i++) {
-                const file = files[i];
-                const invalid = validateImageFile(file);
-                if (invalid) {
-                    failed++;
-                    setStatus(`${file.name}：${invalid}`, 'error');
+            isBusy = true;
+            updateFooterButtons();
+            let lastUploadedAssetId = null;
+            let failedCount = 0;
+            for (let fileIndex = 0; fileIndex < files.length; fileIndex++) {
+                const file = files[fileIndex];
+                const validationError = validateImageFile(file);
+                if (validationError) {
+                    failedCount++;
+                    showStatus(`${file.name}：${validationError}`, 'error');
                     continue;
                 }
-                setStatus(`上傳中 ${i + 1}／${files.length}：${file.name}`);
+                showStatus(
+                    `上傳中 ${fileIndex + 1}／${files.length}：${file.name}`
+                );
                 try {
-                    const { asset } = await uploadAsset(mid, file);
-                    lastId = asset.id;
+                    const { asset } = await uploadAsset(
+                        trimmedMerchantId,
+                        file
+                    );
+                    lastUploadedAssetId = asset.id;
                 } catch (error) {
-                    failed++;
-                    setStatus(`${file.name}：${error.message}`, 'error');
+                    failedCount++;
+                    showStatus(`${file.name}：${error.message}`, 'error');
                 }
             }
-            busy = false;
-            await loadPage(0);
-            if (lastId) {
-                selectedId = lastId;
-                renderGrid();
+            isBusy = false;
+            await loadAssets(0);
+            if (lastUploadedAssetId) {
+                selectedAssetId = lastUploadedAssetId;
+                renderAssetGrid();
             }
-            if (!failed) {
-                setStatus('上傳完成', 'ok');
+            if (failedCount === 0) {
+                showStatus('上傳完成', 'ok');
             }
-            updateFooter();
+            updateFooterButtons();
         }
 
-        async function handleDelete() {
-            const asset = selectedAsset();
-            if (!asset || busy) {
+        async function deleteSelectedAsset() {
+            const selectedAsset = getSelectedAsset();
+            if (!selectedAsset || isBusy) {
                 return;
             }
             if (
@@ -239,55 +275,61 @@ export function openAssetPicker({ merchantId, title = '選擇圖片' }) {
             ) {
                 return;
             }
-            busy = true;
-            updateFooter();
+            isBusy = true;
+            updateFooterButtons();
             try {
-                await deleteAsset(mid, asset.id);
-                selectedId = null;
-                setStatus('已刪除', 'ok');
-                await loadPage(0);
+                await deleteAsset(trimmedMerchantId, selectedAsset.id);
+                selectedAssetId = null;
+                showStatus('已刪除', 'ok');
+                await loadAssets(0);
             } catch (error) {
-                setStatus(error.message, 'error');
+                showStatus(error.message, 'error');
             }
-            busy = false;
-            updateFooter();
+            isBusy = false;
+            updateFooterButtons();
         }
 
-        function finish(url) {
-            document.removeEventListener('keydown', onKeydown);
+        /** 關閉彈窗並回傳選到的網址（取消時為 null） */
+        function closePicker(selectedUrl) {
+            document.removeEventListener('keydown', handleKeydown);
             document.body.classList.remove('ap-lock');
             backdrop.remove();
-            if (previousFocus && typeof previousFocus.focus === 'function') {
-                previousFocus.focus();
+            if (
+                previouslyFocusedElement &&
+                typeof previouslyFocusedElement.focus === 'function'
+            ) {
+                previouslyFocusedElement.focus();
             }
-            resolve(url || null);
+            resolve(selectedUrl || null);
         }
 
-        function onKeydown(event) {
+        function handleKeydown(event) {
             if (event.key === 'Escape') {
-                finish(null);
+                closePicker(null);
             }
         }
 
         // ---------- 事件 ----------
-        closeBtn.addEventListener('click', () => finish(null));
-        cancelBtn.addEventListener('click', () => finish(null));
+        closeButton.addEventListener('click', () => closePicker(null));
+        cancelButton.addEventListener('click', () => closePicker(null));
         backdrop.addEventListener('mousedown', event => {
             if (event.target === backdrop) {
-                finish(null);
+                closePicker(null);
             }
         });
-        confirmBtn.addEventListener('click', () => {
-            const asset = selectedAsset();
-            if (asset) {
-                finish(asset.url);
+        confirmButton.addEventListener('click', () => {
+            const selectedAsset = getSelectedAsset();
+            if (selectedAsset) {
+                closePicker(selectedAsset.url);
             }
         });
-        deleteBtn.addEventListener('click', handleDelete);
-        moreBtn.addEventListener('click', () => loadPage(items.length));
+        deleteButton.addEventListener('click', deleteSelectedAsset);
+        loadMoreButton.addEventListener('click', () =>
+            loadAssets(loadedAssets.length)
+        );
         dropzone.addEventListener('click', () => fileInput.click());
         fileInput.addEventListener('change', () => {
-            handleFiles(fileInput.files);
+            uploadFiles(fileInput.files);
             fileInput.value = '';
         });
         dropzone.addEventListener('dragover', event => {
@@ -300,49 +342,51 @@ export function openAssetPicker({ merchantId, title = '選擇圖片' }) {
         dropzone.addEventListener('drop', event => {
             event.preventDefault();
             dropzone.classList.remove('is-dragover');
-            handleFiles(event.dataTransfer && event.dataTransfer.files);
+            uploadFiles(event.dataTransfer && event.dataTransfer.files);
         });
-        document.addEventListener('keydown', onKeydown);
+        document.addEventListener('keydown', handleKeydown);
 
-        if (!mid) {
-            setStatus('缺少商店代號，無法使用圖庫', 'error');
+        if (!trimmedMerchantId) {
+            showStatus('缺少商店代號，無法使用圖庫', 'error');
             dropzone.disabled = true;
             return;
         }
         dropzone.focus();
-        loadPage(0);
+        loadAssets(0);
     });
 }
 
 /**
  * 在網址輸入框旁加「圖庫」按鈕；選圖後填入並觸發 input/change 事件，
  * 讓既有的草稿／預覽邏輯照常運作。
- * @param {HTMLInputElement} input
+ * @param {HTMLInputElement} urlInput
  * @param {{ getMerchantId: () => string, title?: string }} options
  */
-export function attachAssetPicker(input, { getMerchantId, title }) {
-    if (!input || input.dataset.assetPicker === '1') {
+export function attachAssetPicker(urlInput, { getMerchantId, title }) {
+    if (!urlInput || urlInput.dataset.assetPicker === '1') {
         return;
     }
-    input.dataset.assetPicker = '1';
+    urlInput.dataset.assetPicker = '1';
 
-    const wrap = el('span', 'ap-input-row');
-    input.parentNode.insertBefore(wrap, input);
-    wrap.append(input);
+    const inputRow = createElement('span', 'ap-input-row');
+    urlInput.parentNode.insertBefore(inputRow, urlInput);
+    inputRow.append(urlInput);
 
-    const btn = el('button', 'ap-btn ap-btn--ghost ap-attach-btn', '圖庫');
-    btn.type = 'button';
-    btn.setAttribute('aria-label', '從圖庫選擇或上傳圖片');
-    btn.addEventListener('click', async () => {
-        const url = await openAssetPicker({
+    const openPickerButton = createButton(
+        'ap-btn ap-btn--ghost ap-attach-btn',
+        '圖庫'
+    );
+    openPickerButton.setAttribute('aria-label', '從圖庫選擇或上傳圖片');
+    openPickerButton.addEventListener('click', async () => {
+        const selectedUrl = await openAssetPicker({
             merchantId: getMerchantId(),
             title,
         });
-        if (url) {
-            input.value = url;
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-            input.dispatchEvent(new Event('change', { bubbles: true }));
+        if (selectedUrl) {
+            urlInput.value = selectedUrl;
+            urlInput.dispatchEvent(new Event('input', { bubbles: true }));
+            urlInput.dispatchEvent(new Event('change', { bubbles: true }));
         }
     });
-    wrap.append(btn);
+    inputRow.append(openPickerButton);
 }

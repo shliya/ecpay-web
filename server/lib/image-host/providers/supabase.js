@@ -37,9 +37,9 @@ function authHeaders(serviceKey) {
     };
 }
 
-async function readErrorText(res) {
+async function readErrorText(response) {
     try {
-        return (await res.text()).trim().slice(0, 300);
+        return (await response.text()).trim().slice(0, 300);
     } catch (_) {
         return '';
     }
@@ -53,16 +53,16 @@ function isEmptyBody(text) {
 /**
  * 組出看得懂的錯誤訊息（不含金鑰）。
  * @param {string} action 上傳／刪除
- * @param {Response} res
+ * @param {Response} response
  * @param {string} path 請求路徑（不含網域）
  */
-async function buildError(action, res, path) {
-    const text = await readErrorText(res);
+async function buildError(action, response, path) {
+    const text = await readErrorText(response);
     let hint = '';
-    if (isEmptyBody(text) && res.status === 404) {
+    if (isEmptyBody(text) && response.status === 404) {
         hint =
             '（閘道找不到路徑：請確認 SUPABASE_URL 是 https://<project>.supabase.co）';
-    } else if (res.status === 401 || res.status === 403) {
+    } else if (response.status === 401 || response.status === 403) {
         hint =
             '（金鑰無效或權限不足：SUPABASE_SERVICE_ROLE_KEY 需為 sb_secret_ 或 service_role）';
     } else if (/bucket not found/i.test(text)) {
@@ -70,7 +70,7 @@ async function buildError(action, res, path) {
             '（bucket 不存在：請確認 SUPABASE_STORAGE_BUCKET 與 Supabase 後台名稱一致）';
     }
     return new Error(
-        `[image-host:supabase] ${action}失敗 HTTP ${res.status} ${path} ` +
+        `[image-host:supabase] ${action}失敗 HTTP ${response.status} ${path} ` +
             `回應：${isEmptyBody(text) ? '(空白)' : text}${hint}`
     );
 }
@@ -85,7 +85,7 @@ async function upload({ key, buffer, mime }) {
     const objectPath = encodeObjectPath(key);
     const path = `/storage/v1/object/${encodeURIComponent(bucket)}/${objectPath}`;
 
-    const res = await fetch(`${baseUrl}${path}`, {
+    const response = await fetch(`${baseUrl}${path}`, {
         method: 'POST',
         headers: {
             ...authHeaders(serviceKey),
@@ -97,8 +97,8 @@ async function upload({ key, buffer, mime }) {
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
-    if (!res.ok) {
-        throw await buildError('上傳', res, path);
+    if (!response.ok) {
+        throw await buildError('上傳', response, path);
     }
 
     return {
@@ -110,23 +110,23 @@ async function upload({ key, buffer, mime }) {
 async function remove({ storageKey }) {
     const { baseUrl, serviceKey, bucket } = getConfig();
     const path = `/storage/v1/object/${encodeURIComponent(bucket)}/${encodeObjectPath(storageKey)}`;
-    const res = await fetch(`${baseUrl}${path}`, {
+    const response = await fetch(`${baseUrl}${path}`, {
         method: 'DELETE',
         headers: authHeaders(serviceKey),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    if (res.ok) {
+    if (response.ok) {
         return;
     }
     // Storage 回的 404（有內容）= 檔案早就不在，視同成功；
     // 空白 404 是閘道找不到路徑（設定錯誤），要當成失敗，否則會靜默留下檔案
-    if (res.status === 404) {
-        const text = await readErrorText(res.clone());
+    if (response.status === 404) {
+        const text = await readErrorText(response.clone());
         if (!isEmptyBody(text)) {
             return;
         }
     }
-    throw await buildError('刪除', res, path);
+    throw await buildError('刪除', response, path);
 }
 
 module.exports = {

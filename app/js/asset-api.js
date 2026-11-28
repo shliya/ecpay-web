@@ -25,16 +25,16 @@ function authHeaders(merchantId, extra = {}) {
     return headers;
 }
 
-async function parseResponse(res, fallbackMessage) {
+async function parseResponse(response, fallbackMessage) {
     let body = null;
     try {
-        body = await res.json();
+        body = await response.json();
     } catch (_) {
         // 非 JSON 回應（例如 proxy 錯誤頁）
     }
-    if (!res.ok) {
+    if (!response.ok) {
         const error = new Error((body && body.error) || fallbackMessage);
-        error.status = res.status;
+        error.status = response.status;
         error.code = body && body.code;
         throw error;
     }
@@ -64,11 +64,11 @@ export function validateImageFile(file) {
  * @returns {Promise<{ asset: object, deduped: boolean }>}
  */
 export async function uploadAsset(merchantId, file) {
-    const invalid = validateImageFile(file);
-    if (invalid) {
-        throw new Error(invalid);
+    const validationError = validateImageFile(file);
+    if (validationError) {
+        throw new Error(validationError);
     }
-    const res = await fetch(baseUrl(merchantId), {
+    const response = await fetch(baseUrl(merchantId), {
         method: 'POST',
         credentials: 'same-origin',
         headers: authHeaders(merchantId, {
@@ -77,7 +77,7 @@ export async function uploadAsset(merchantId, file) {
         }),
         body: file,
     });
-    return parseResponse(res, '圖片上傳失敗');
+    return parseResponse(response, '圖片上傳失敗');
 }
 
 /**
@@ -86,11 +86,11 @@ export async function uploadAsset(merchantId, file) {
  */
 export async function listAssets(merchantId, { limit = 30, offset = 0 } = {}) {
     const url = `${baseUrl(merchantId)}?limit=${limit}&offset=${offset}`;
-    const res = await fetch(url, {
+    const response = await fetch(url, {
         credentials: 'same-origin',
         headers: authHeaders(merchantId),
     });
-    return parseResponse(res, '讀取圖庫失敗');
+    return parseResponse(response, '讀取圖庫失敗');
 }
 
 /**
@@ -98,7 +98,7 @@ export async function listAssets(merchantId, { limit = 30, offset = 0 } = {}) {
  * @param {string} assetId
  */
 export async function deleteAsset(merchantId, assetId) {
-    const res = await fetch(
+    const response = await fetch(
         `${baseUrl(merchantId)}/${encodeURIComponent(assetId)}`,
         {
             method: 'DELETE',
@@ -106,5 +106,5 @@ export async function deleteAsset(merchantId, assetId) {
             headers: authHeaders(merchantId),
         }
     );
-    return parseResponse(res, '刪除圖片失敗');
+    return parseResponse(response, '刪除圖片失敗');
 }

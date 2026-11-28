@@ -102,8 +102,8 @@ function assertWithinQuota(usage, totalBytes, incomingBytes) {
 
 /** 回收圖床檔案（不影響主流程，失敗只記 log） */
 function discardUploaded(uploaded) {
-    deleteImage(uploaded).catch(e =>
-        console.error('[merchant-asset] 回收圖床檔案失敗:', e.message)
+    deleteImage(uploaded).catch(error =>
+        console.error('[merchant-asset] 回收圖床檔案失敗:', error.message)
     );
 }
 
