@@ -12,11 +12,6 @@ jest.mock('../../server/store/auth-user', () => ({
     findAuthUserByEmail: jest.fn(),
 }));
 jest.mock('../../server/store/merchant-member', () => ({
-    BIND_ERROR: {
-        MERCHANT_NOT_FOUND: 'merchant_not_found',
-        ALREADY_BOUND_BY_OTHER: 'already_bound_by_other',
-        USER_HAS_OTHER_MERCHANT: 'user_has_other_merchant',
-    },
     bindMerchant: jest.fn(),
     getActiveMemberByMerchantId: jest.fn(),
     recordBindAudit: jest.fn(),

@@ -13,6 +13,7 @@ const speakeasy = require('speakeasy');
 const { getTotpSessionSecret } = require('./totp-session-secret');
 const { decryptTotpSecret } = require('../service/totp-crypto');
 const { isTestMerchantId } = require('./test-merchants');
+const { ENUM_MERCHANT_BIND_METHOD } = require('./enum');
 
 const SESSION_SECRET = getTotpSessionSecret();
 
@@ -85,14 +86,19 @@ function isValidSessionToken(token, merchantId) {
  * 綜合判斷。config 由呼叫端先查好，本函式不碰資料庫。
  *
  * @param {{ config: object, merchantId: string, token: string }} params
- * @returns {{ ok: boolean, method: 'test'|'totp'|'session'|null, reason: string|null }}
+ * @returns {{ ok: boolean, method: string|null, reason: string|null }}
+ *   method 為 ENUM_MERCHANT_BIND_METHOD 的 TEST／TOTP／SESSION 之一
  */
 function verifyMerchantToken({ config, merchantId, token }) {
     const trimmedMerchantId = String(merchantId || '').trim();
 
     // 測試商店保留原本的後門：任意 6 位數字即通過
     if (isTestMerchantId(trimmedMerchantId) && isNumericTotpToken(token)) {
-        return { ok: true, method: 'test', reason: null };
+        return {
+            ok: true,
+            method: ENUM_MERCHANT_BIND_METHOD.TEST,
+            reason: null,
+        };
     }
 
     if (!config || !config.totpEnabled) {
@@ -117,12 +123,12 @@ function verifyMerchantToken({ config, merchantId, token }) {
             };
         }
         return isValidTotpToken(secret, token)
-            ? { ok: true, method: 'totp', reason: null }
+            ? { ok: true, method: ENUM_MERCHANT_BIND_METHOD.TOTP, reason: null }
             : { ok: false, method: null, reason: VERIFY_REASON.INVALID_TOKEN };
     }
 
     return isValidSessionToken(token, trimmedMerchantId)
-        ? { ok: true, method: 'session', reason: null }
+        ? { ok: true, method: ENUM_MERCHANT_BIND_METHOD.SESSION, reason: null }
         : { ok: false, method: null, reason: VERIFY_REASON.INVALID_TOKEN };
 }
 

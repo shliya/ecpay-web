@@ -6,6 +6,11 @@ const {
     unbindMerchant,
     recordBindAudit,
 } = require('../../store/merchant-member');
+const {
+    ENUM_MERCHANT_BIND_METHOD,
+    ENUM_MERCHANT_BIND_ACTION,
+    ENUM_MERCHANT_BIND_RESULT,
+} = require('../../lib/enum');
 
 /**
  * 解除商店與 Google 帳號的綁定（僅限管理者）。
@@ -52,9 +57,9 @@ module.exports = async (req, res) => {
         await recordBindAudit({
             userId: result.userId,
             merchantId,
-            action: 'unbind',
-            method: 'admin',
-            result: 'success',
+            action: ENUM_MERCHANT_BIND_ACTION.UNBIND,
+            method: ENUM_MERCHANT_BIND_METHOD.ADMIN,
+            result: ENUM_MERCHANT_BIND_RESULT.SUCCESS,
             reason: `by:${adminEmail}`,
             ipAddress: req.ip || null,
             userAgent: req.headers['user-agent'] || null,
@@ -78,9 +83,9 @@ module.exports = async (req, res) => {
         console.error('[admin] 解除綁定失敗:', error);
         await recordBindAudit({
             merchantId,
-            action: 'unbind',
-            method: 'admin',
-            result: 'failed',
+            action: ENUM_MERCHANT_BIND_ACTION.UNBIND,
+            method: ENUM_MERCHANT_BIND_METHOD.ADMIN,
+            result: ENUM_MERCHANT_BIND_RESULT.FAILED,
             reason: 'server_error',
             ipAddress: req.ip || null,
             userAgent: req.headers['user-agent'] || null,

@@ -1,13 +1,11 @@
 const MerchantMember = require('../model/schema/merchant-member');
 const MerchantBindAudit = require('../model/schema/merchant-bind-audit');
 const { getEcpayConfigByMerchantId } = require('./ecpay-config');
-
-/** 綁定失敗的原因碼，前端據此顯示對應訊息 */
-const BIND_ERROR = {
-    MERCHANT_NOT_FOUND: 'merchant_not_found',
-    ALREADY_BOUND_BY_OTHER: 'already_bound_by_other',
-    USER_HAS_OTHER_MERCHANT: 'user_has_other_merchant',
-};
+const {
+    ENUM_MERCHANT_MEMBER_STATUS,
+    ENUM_MERCHANT_MEMBER_ROLE,
+    ENUM_MERCHANT_BIND_ERROR,
+} = require('../lib/enum');
 
 /**
  * 取得某個 Google 帳號綁定的所有商店（含商店顯示資訊）。
@@ -19,7 +17,7 @@ async function getMembershipsByUserId(userId) {
     }
 
     const rows = await MerchantMember.findAll({
-        where: { userId, status: 'active' },
+        where: { userId, status: ENUM_MERCHANT_MEMBER_STATUS.ACTIVE },
         order: [['created_at', 'ASC']],
         raw: true,
     });
@@ -53,7 +51,7 @@ async function isMember(userId, merchantId) {
         where: {
             userId,
             merchantId: String(merchantId).trim(),
-            status: 'active',
+            status: ENUM_MERCHANT_MEMBER_STATUS.ACTIVE,
         },
         raw: true,
     });
@@ -70,7 +68,10 @@ async function getActiveMemberByMerchantId(merchantId) {
         return null;
     }
     return MerchantMember.findOne({
-        where: { merchantId: String(merchantId).trim(), status: 'active' },
+        where: {
+            merchantId: String(merchantId).trim(),
+            status: ENUM_MERCHANT_MEMBER_STATUS.ACTIVE,
+        },
         raw: true,
     });
 }
@@ -87,7 +88,7 @@ async function bindMerchant({ userId, merchantId, boundVia }) {
 
     const config = await getEcpayConfigByMerchantId(trimmedMerchantId);
     if (!config) {
-        return { ok: false, code: BIND_ERROR.MERCHANT_NOT_FOUND };
+        return { ok: false, code: ENUM_MERCHANT_BIND_ERROR.MERCHANT_NOT_FOUND };
     }
 
     // 已經綁過同一間，視為成功（重複點擊、重新整理都會走到這裡）
@@ -101,28 +102,37 @@ async function bindMerchant({ userId, merchantId, boundVia }) {
 
     // 這間店已經被別的 Google 帳號綁走
     const boundByOther = await MerchantMember.findOne({
-        where: { merchantId: trimmedMerchantId, status: 'active' },
+        where: {
+            merchantId: trimmedMerchantId,
+            status: ENUM_MERCHANT_MEMBER_STATUS.ACTIVE,
+        },
         raw: true,
     });
     if (boundByOther) {
-        return { ok: false, code: BIND_ERROR.ALREADY_BOUND_BY_OTHER };
+        return {
+            ok: false,
+            code: ENUM_MERCHANT_BIND_ERROR.ALREADY_BOUND_BY_OTHER,
+        };
     }
 
     // 應用層的單店限制（方案 A3）：schema 支援多店，現階段先擋住。
     // 未來要開放多店，移除這一段即可，資料庫不需異動。
     const otherMerchant = await MerchantMember.findOne({
-        where: { userId, status: 'active' },
+        where: { userId, status: ENUM_MERCHANT_MEMBER_STATUS.ACTIVE },
         raw: true,
     });
     if (otherMerchant) {
-        return { ok: false, code: BIND_ERROR.USER_HAS_OTHER_MERCHANT };
+        return {
+            ok: false,
+            code: ENUM_MERCHANT_BIND_ERROR.USER_HAS_OTHER_MERCHANT,
+        };
     }
 
     await MerchantMember.create({
         userId,
         merchantId: trimmedMerchantId,
-        role: 'owner',
-        status: 'active',
+        role: ENUM_MERCHANT_MEMBER_ROLE.OWNER,
+        status: ENUM_MERCHANT_MEMBER_STATUS.ACTIVE,
         boundVia: boundVia || null,
         created_at: new Date(),
         updated_at: new Date(),
@@ -209,7 +219,6 @@ async function recordBindAudit(entry) {
 }
 
 module.exports = {
-    BIND_ERROR,
     getMembershipsByUserId,
     getActiveMemberByMerchantId,
     isMember,

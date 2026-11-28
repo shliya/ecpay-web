@@ -1,5 +1,9 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../../config/database');
+const {
+    ENUM_MERCHANT_MEMBER_STATUS,
+    ENUM_MERCHANT_MEMBER_ROLE,
+} = require('../../lib/enum');
 
 /**
  * Google 帳號與商店（ecpay_config.merchantId）的對應關係。
@@ -29,13 +33,13 @@ const MerchantMember = sequelize.define(
         role: {
             type: DataTypes.STRING(20),
             allowNull: false,
-            defaultValue: 'owner',
+            defaultValue: ENUM_MERCHANT_MEMBER_ROLE.OWNER,
             field: 'role',
         },
         status: {
             type: DataTypes.STRING(20),
             allowNull: false,
-            defaultValue: 'active',
+            defaultValue: ENUM_MERCHANT_MEMBER_STATUS.ACTIVE,
             field: 'status',
         },
         boundVia: {
