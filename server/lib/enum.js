@@ -116,6 +116,121 @@ const ENUM_ADVISORY_LOCK_KEY = {
     MERCHANT_ASSET_WRITE: 7346201, // 圖庫寫入：配額檢查與新增必須序列化
 };
 
+/** 個人頁發佈狀態（由實況主切換；管理員下架另以 disabled_at 記錄） */
+const ENUM_CREATOR_PAGE_STATUS = {
+    DRAFT: 'draft', // 未發佈：公開頁回 404
+    PUBLISHED: 'published', // 已發佈
+};
+
+/** service/creator-page 丟出的錯誤碼 */
+const ENUM_CREATOR_PAGE_ERROR = {
+    MERCHANT_NOT_FOUND: 'merchant_not_found', // 商店不存在
+    PAGE_NOT_FOUND: 'page_not_found', // 尚未建立個人頁
+    INVALID_CONTENT: 'invalid_content', // 頁面內容驗證失敗
+    INVALID_SLUG: 'invalid_slug', // 網址代稱格式錯誤
+    SLUG_RESERVED: 'slug_reserved', // 網址代稱為系統保留字
+    SLUG_TAKEN: 'slug_taken', // 網址代稱已被使用
+    SLUG_REQUIRED: 'slug_required', // 尚未設定網址代稱，不能發佈
+    VERSION_CONFLICT: 'version_conflict', // 內容已在其他地方被修改
+    DISABLED: 'disabled', // 已被管理員停用
+};
+
+/** 個人頁區塊類型 */
+const ENUM_CREATOR_BLOCK_TYPE = {
+    DONATE: 'donate', // 斗內按鈕（網址由 server 產生）
+    LINK: 'link', // 一般連結
+    SOCIAL: 'social', // 社群圖示列
+    YOUTUBE: 'youtube', // YouTube 影片
+    TWITCH: 'twitch', // Twitch 頻道
+    IMAGE: 'image', // 單張圖片
+    GALLERY: 'gallery', // 圖片輪播
+    SCHEDULE: 'schedule', // 週表
+    EVENTS: 'events', // 近期活動
+    TEXT: 'text', // 純文字
+    DIVIDER: 'divider', // 分隔線
+    CROWDFUNDING: 'crowdfunding', // 大型募資頁
+};
+
+/** 社群圖示列可選的平台 */
+const ENUM_SOCIAL_PLATFORM = {
+    YOUTUBE: 'youtube',
+    TWITCH: 'twitch',
+    X: 'x',
+    DISCORD: 'discord',
+    INSTAGRAM: 'instagram',
+    TIKTOK: 'tiktok',
+    FACEBOOK: 'facebook',
+    THREADS: 'threads',
+    WEBSITE: 'website',
+};
+
+/** 個人頁主題風格（視覺在前端實作） */
+const ENUM_CREATOR_THEME_PRESET = {
+    SOFT: 'soft', // 柔和淺色
+    NIGHT: 'night', // 深色
+    PAPER: 'paper', // 紙質手寫感
+    POP: 'pop', // 高彩度
+};
+
+/** 個人頁內容上限 */
+const CREATOR_PAGE_LIMIT = {
+    MAX_CONTENT_BYTES: 64 * 1024, // 整頁內容 JSON 大小
+    MAX_BLOCKS: 50, // 區塊數
+    SLUG_MIN: 3,
+    SLUG_MAX: 30,
+    URL_MAX: 500,
+    PROFILE_NAME_MAX: 40,
+    PROFILE_HANDLE_MAX: 40,
+    PROFILE_BIO_MAX: 300,
+    DONATE_LABEL_MAX: 30,
+    LINK_TITLE_MAX: 60,
+    IMAGE_ALT_MAX: 100,
+    SOCIAL_ITEMS_MAX: 10,
+    GALLERY_ITEMS_MAX: 10,
+    SCHEDULE_ITEMS_MAX: 21,
+    SCHEDULE_TITLE_MAX: 40,
+    EVENTS_ITEMS_MAX: 20,
+    EVENT_TITLE_MAX: 60,
+    BLOCK_TITLE_MAX: 40, // 週表、近期活動等區塊標題
+    TEXT_MAX: 1000,
+    DISABLED_REASON_MAX: 200,
+};
+
+/**
+ * 不能當作個人頁網址代稱的字：系統路徑與容易誤導的字。
+ * 個人頁網址為 /p/{slug}，雖然不會撞到其他路由，仍避免像官方頁面的代稱。
+ */
+const CREATOR_PAGE_RESERVED_SLUGS = [
+    'admin',
+    'administrator',
+    'api',
+    'app',
+    'assets',
+    'auth',
+    'help',
+    'index',
+    'login',
+    'logout',
+    'me',
+    'new',
+    'official',
+    'p',
+    'page',
+    'pages',
+    'privacy',
+    'public',
+    'root',
+    'settings',
+    'setup',
+    'signin',
+    'signup',
+    'static',
+    'support',
+    'system',
+    'terms',
+    'test',
+];
+
 module.exports = {
     ENUM_FUNDRAISING_EVENT_STATUS,
     ENUM_FUNDRAISING_EVENT_TYPE,
@@ -134,4 +249,11 @@ module.exports = {
     ENUM_MERCHANT_ASSET_ERROR,
     MERCHANT_ASSET_LIMIT,
     ENUM_ADVISORY_LOCK_KEY,
+    ENUM_CREATOR_PAGE_STATUS,
+    ENUM_CREATOR_PAGE_ERROR,
+    ENUM_CREATOR_BLOCK_TYPE,
+    ENUM_SOCIAL_PLATFORM,
+    ENUM_CREATOR_THEME_PRESET,
+    CREATOR_PAGE_LIMIT,
+    CREATOR_PAGE_RESERVED_SLUGS,
 };

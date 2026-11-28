@@ -59,6 +59,24 @@ async function findActiveAssetById(ecpayConfigId, id) {
 }
 
 /**
+ * 一次查多張圖（個人頁驗證引用、公開頁轉網址用）。只回傳該店使用中的圖。
+ * @param {number|string} ecpayConfigId
+ * @param {string[]} ids
+ * @returns {Promise<Array<{ id: string, url: string }>>}
+ */
+async function findActiveAssetsByIds(ecpayConfigId, ids) {
+    if (!Array.isArray(ids) || ids.length === 0) {
+        return [];
+    }
+    const rows = await MerchantAsset.findAll({
+        where: { ecpayConfigId, id: ids, status: ACTIVE },
+        attributes: ['id', 'url'],
+        raw: true,
+    });
+    return rows.map(asset => ({ id: String(asset.id), url: asset.url }));
+}
+
+/**
  * @param {number|string} ecpayConfigId
  * @param {{ limit: number, offset: number }} page
  */
@@ -107,6 +125,7 @@ module.exports = {
     createAsset,
     findActiveAssetBySha,
     findActiveAssetById,
+    findActiveAssetsByIds,
     listActiveAssets,
     getActiveAssetUsage,
     getTotalActiveBytes,
