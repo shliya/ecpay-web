@@ -396,6 +396,25 @@ describe('getPublicPage', () => {
         expect(page.youtubeChannelUrl).toBe('https://www.youtube.com/@maotuan');
     });
 
+    test('主題輸出背景色；未設定時為 null', async () => {
+        store.findPublishedBySlug.mockResolvedValue(
+            published({
+                profile: {},
+                theme: { backgroundColor: '#1a2b3c' },
+                blocks: [],
+            })
+        );
+        expect(
+            (await service.getPublicPage({ slug: 'maotuan' })).theme
+                .backgroundColor
+        ).toBe('#1a2b3c');
+        store.findPublishedBySlug.mockResolvedValue(published(contentWith([])));
+        expect(
+            (await service.getPublicPage({ slug: 'maotuan' })).theme
+                .backgroundColor
+        ).toBeNull();
+    });
+
     test('募資頁：只顯示該店已發佈的募資頁', async () => {
         lcfStore.listSummariesByEcpayConfigId.mockResolvedValue([
             { pageKey: 'live', title: '夏季募資', publishedAt: new Date() },

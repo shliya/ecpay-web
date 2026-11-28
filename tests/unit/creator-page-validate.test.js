@@ -161,6 +161,29 @@ describe('normalizeContent：主題', () => {
         expect(content.theme.cardOpacity).toBe(0.5);
         expect(content.theme.preset).toBe('soft');
     });
+
+    test('背景色：#RRGGBB 轉小寫；未填或格式錯誤為 null（沿用主題預設底色）', () => {
+        const custom = normalizeContent({
+            theme: { backgroundColor: '#1A2B3C' },
+            blocks: [],
+        });
+        expect(custom.content.theme.backgroundColor).toBe('#1a2b3c');
+
+        for (const invalid of [
+            undefined,
+            '',
+            'red',
+            'url(x)',
+            '#fff',
+            '#12345g',
+        ]) {
+            const { content } = normalizeContent({
+                theme: { backgroundColor: invalid },
+                blocks: [],
+            });
+            expect(content.theme.backgroundColor).toBeNull();
+        }
+    });
 });
 
 describe('normalizeContent：區塊內容', () => {

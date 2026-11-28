@@ -511,6 +511,7 @@ async function getPublicPage({ slug: slugInput }) {
         theme: {
             preset: theme.preset,
             accentColor: theme.accentColor,
+            backgroundColor: theme.backgroundColor || null,
             backgroundUrl: resolveAssetUrl(theme.backgroundAssetId),
             cardOpacity: theme.cardOpacity,
         },

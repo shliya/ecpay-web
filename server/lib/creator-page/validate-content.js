@@ -41,6 +41,8 @@ const BLOCK_TYPE_LABELS = {
 const DEFAULT_THEME = {
     preset: THEME_PRESET.SOFT,
     accentColor: '#e879a8',
+    // null = 沿用主題風格的預設底色；卡片與文字顏色由前端依背景亮度自動選深／淺
+    backgroundColor: null,
     backgroundAssetId: null,
     cardOpacity: 0.85,
 };
@@ -176,6 +178,14 @@ function readOptionalTime(value, fieldLabel) {
         throwInvalid(`${fieldLabel}時間格式需為 HH:MM`);
     }
     return time;
+}
+
+/** 讀取 #RRGGBB 顏色（轉小寫）；格式不符回 null，由呼叫端決定預設值 */
+function readHexColor(value) {
+    const colorInput = String(value ?? '')
+        .trim()
+        .toLowerCase();
+    return HEX_COLOR_PATTERN.test(colorInput) ? colorInput : null;
 }
 
 /** YYYY-MM-DD 且是真實存在的日期（排除 2 月 30 日之類） */
@@ -495,13 +505,11 @@ function normalizeTheme(themeInput, references) {
         ? theme.preset
         : DEFAULT_THEME.preset;
 
-    // 只收 #RRGGBB，避免把任意字串塞進 CSS
-    const colorInput = String(theme.accentColor ?? '')
-        .trim()
-        .toLowerCase();
-    const accentColor = HEX_COLOR_PATTERN.test(colorInput)
-        ? colorInput
-        : DEFAULT_THEME.accentColor;
+    // 顏色只收 #RRGGBB，避免把任意字串塞進 CSS
+    const accentColor =
+        readHexColor(theme.accentColor) || DEFAULT_THEME.accentColor;
+    const backgroundColor =
+        readHexColor(theme.backgroundColor) || DEFAULT_THEME.backgroundColor;
 
     const backgroundAssetId = readAssetId(theme.backgroundAssetId, '背景圖');
     if (backgroundAssetId) {
@@ -518,7 +526,13 @@ function normalizeTheme(themeInput, references) {
           ) / 100
         : DEFAULT_THEME.cardOpacity;
 
-    return { preset, accentColor, backgroundAssetId, cardOpacity };
+    return {
+        preset,
+        accentColor,
+        backgroundColor,
+        backgroundAssetId,
+        cardOpacity,
+    };
 }
 
 function normalizeBlocks(blocksInput, references) {
