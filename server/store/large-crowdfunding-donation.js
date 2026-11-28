@@ -69,24 +69,6 @@ async function createDonation(row, { transaction } = {}) {
 }
 
 /**
- * @param {bigint|number} pageId
- * @param {{ limit?: number }} [opts]
- */
-async function listRecentByPageId(pageId, opts = {}) {
-    const { limit, offset } = normalizeListOpts(opts);
-    return LargeCrowdfundingDonation.findAll({
-        where: { largeCrowdfundingPageId: pageId },
-        order: [
-            ['amount', 'DESC'],
-            ['created_at', 'DESC'],
-        ],
-        limit,
-        offset,
-        attributes: ['donorName', 'amount', 'created_at'],
-    });
-}
-
-/**
  * 依 donorName 合併：同名加總 amount（榜十／榜單顯示用）。
  * 排序：累計金額 DESC；同額時依「首次達到目前累計總額」時間 ASC（先達標者在前）。
  * 若之後加碼超過他人則因金額較高而往前，不受 tie-break 影響。
@@ -261,7 +243,6 @@ module.exports = {
     findByPaymentTradeNo,
     listByEcpayConfigId,
     createDonation,
-    listRecentByPageId,
     listRecentByPageId,
     listSpecialDonationsByPageId,
     countByPageId,
