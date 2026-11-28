@@ -11,5 +11,6 @@ router.use('/health', require('./health'));
 router.use('/fundraising-events', require('./fundraising-event'));
 router.use('/ichiban-events', require('./ichiban-event'));
 router.use('/payment', require('./payment'));
+router.use('/assets', require('./asset'));
 
 module.exports = router;

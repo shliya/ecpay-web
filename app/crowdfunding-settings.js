@@ -16,6 +16,14 @@ import {
 } from './js/crowdfunding-settings-editors.js';
 import { buildLargeCrowdfundingDonateUrl } from './js/crowdfunding-page-url.js';
 import { ensureTotpSession } from './js/totp-guard.js';
+import { attachAssetPicker } from './js/asset-picker.js';
+
+/** 可從圖庫選圖的網址欄位 */
+const ASSET_PICKER_INPUT_IDS = [
+    'backgroundImageUrl',
+    'heroImageUrl',
+    'donorListBackgroundImageUrl',
+];
 
 /** 後台可調；贊助鈕／進度條等維持前台 CSS 預設 */
 const THEME_COLOR_FIELDS = [
@@ -587,6 +595,12 @@ async function init() {
 
     const totpOk = await ensureTotpSession(merchantId);
     if (!totpOk) return;
+
+    for (const id of ASSET_PICKER_INPUT_IDS) {
+        attachAssetPicker(document.getElementById(id), {
+            getMerchantId: () => merchantId,
+        });
+    }
 
     if (!pageKeyFromUrl && !isNewProject) {
         window.location.href = getListPageUrl();

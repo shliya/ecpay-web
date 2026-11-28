@@ -66,6 +66,56 @@ const ENUM_MERCHANT_BIND_ERROR = {
     USER_HAS_OTHER_MERCHANT: 'user_has_other_merchant', // 此帳號已綁定其他商店
 };
 
+/** 圖床 provider；merchant_assets.provider 存的就是這個值 */
+const ENUM_IMAGE_HOST_PROVIDER = {
+    SUPABASE: 'supabase', // Supabase Storage
+};
+
+/** lib/image-host 丟出的錯誤碼 */
+const ENUM_IMAGE_HOST_ERROR = {
+    INVALID_IMAGE: 'invalid_image', // 不是支援的圖片格式或檔案毀損
+    TOO_LARGE: 'too_large', // 超過單張大小上限
+    NOT_CONFIGURED: 'not_configured', // 圖床未設定金鑰或 provider 不存在
+    UPLOAD_FAILED: 'upload_failed', // 圖床回錯誤
+};
+
+const ENUM_MERCHANT_ASSET_STATUS = {
+    ACTIVE: 'active', // 使用中
+    DELETED: 'deleted', // 已刪除（軟刪除）
+};
+
+/** service/merchant-asset 丟出的錯誤碼 */
+const ENUM_MERCHANT_ASSET_ERROR = {
+    MERCHANT_NOT_FOUND: 'merchant_not_found', // 商店不存在
+    ASSET_NOT_FOUND: 'asset_not_found', // 圖片不存在或不屬於該商店
+    QUOTA_EXCEEDED: 'quota_exceeded', // 超過每店配額
+    STORAGE_FULL: 'storage_full', // 全站圖片空間已達上限
+};
+
+/** 商店圖庫的上限（前端 app/js/asset-api.js 的 MAX_UPLOAD_BYTES 需同步） */
+const MERCHANT_ASSET_LIMIT = {
+    MAX_IMAGE_BYTES: 5 * 1024 * 1024, // 單張上限
+    MAX_ASSETS_PER_MERCHANT: 200, // 每店張數上限
+    MAX_BYTES_PER_MERCHANT: 200 * 1024 * 1024, // 每店總容量上限
+    /**
+     * 全站總容量上限（所有商店合計）。任何 Google 帳號都能建店，
+     * 沒有總上限的話，開幾個帳號就能塞滿 Supabase 專案，讓所有商店無法上傳。
+     * 預設值為 Supabase 免費方案 1GB 留餘裕；升級方案後以環境變數
+     * ASSET_TOTAL_MAX_MB 調整，不必改程式。
+     */
+    DEFAULT_MAX_TOTAL_BYTES: 800 * 1024 * 1024,
+    LIST_DEFAULT_LIMIT: 30, // 圖庫列表預設每頁筆數
+    LIST_MAX_LIMIT: 100, // 圖庫列表每頁筆數上限
+};
+
+/**
+ * PostgreSQL advisory lock 的 key，全專案不可重複。
+ * 新增時在這裡登記，避免不同功能誤用同一把鎖互相卡住。
+ */
+const ENUM_ADVISORY_LOCK_KEY = {
+    MERCHANT_ASSET_WRITE: 7346201, // 圖庫寫入：配額檢查與新增必須序列化
+};
+
 module.exports = {
     ENUM_FUNDRAISING_EVENT_STATUS,
     ENUM_FUNDRAISING_EVENT_TYPE,
@@ -78,4 +128,10 @@ module.exports = {
     ENUM_MERCHANT_BIND_ACTION,
     ENUM_MERCHANT_BIND_RESULT,
     ENUM_MERCHANT_BIND_ERROR,
+    ENUM_IMAGE_HOST_PROVIDER,
+    ENUM_IMAGE_HOST_ERROR,
+    ENUM_MERCHANT_ASSET_STATUS,
+    ENUM_MERCHANT_ASSET_ERROR,
+    MERCHANT_ASSET_LIMIT,
+    ENUM_ADVISORY_LOCK_KEY,
 };
