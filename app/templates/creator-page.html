@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8">
+    <!-- viewport-fit=cover：讓頁面延伸到 iPhone 瀏海區，再由 CSS 的 safe-area 留白 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <!-- 個人頁只透過實況主貼的連結進入，不讓搜尋引擎收錄 -->
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>個人頁</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+</head>
+<body class="cp-body">
+    <!-- 不可加內嵌 script／style：/p/:slug 的 CSP 只允許載入自己網站的 script -->
+    <div id="creatorPageRoot" class="cp-root" aria-busy="true">
+        <div class="cp-skeleton" aria-hidden="true">
+            <span class="cp-skeleton-avatar"></span>
+            <span class="cp-skeleton-line cp-skeleton-line--title"></span>
+            <span class="cp-skeleton-line"></span>
+            <span class="cp-skeleton-button"></span>
+            <span class="cp-skeleton-card"></span>
+            <span class="cp-skeleton-card"></span>
+        </div>
+        <p class="cp-visually-hidden">載入中…</p>
+    </div>
+</body>
+</html>

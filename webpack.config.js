@@ -41,6 +41,7 @@ module.exports = {
             __dirname,
             'app/crowdfunding-settings.js'
         ),
+        creatorPage: path.resolve(__dirname, 'app/creator-page.js'),
     },
     output: {
         path: path.resolve(__dirname, 'public'),
@@ -309,6 +310,22 @@ module.exports = {
             },
             cache: false,
         }),
+        // 實況主個人頁：正式站由 server 的 GET /p/:slug 回傳（帶 noindex 與 CSP）
+        new HtmlWebpackPlugin({
+            template: path.resolve(
+                __dirname,
+                'app/templates/creator-page.html'
+            ),
+            filename: 'creator-page.html',
+            chunks: ['creatorPage'],
+            inject: true,
+            scriptLoading: 'defer',
+            minify: {
+                removeComments: true,
+                collapseWhitespace: true,
+            },
+            cache: false,
+        }),
         new HtmlWebpackPlugin({
             template: path.resolve(
                 __dirname,
@@ -372,7 +389,10 @@ module.exports = {
         ],
         compress: true,
         port: 9000,
-        historyApiFallback: true,
+        // 開發時 /p/{slug} 直接給個人頁（正式站由 server 路由處理）
+        historyApiFallback: {
+            rewrites: [{ from: /^\/p\/[^/]+\/?$/, to: '/creator-page.html' }],
+        },
         proxy: {
             context: ['/api'],
             target: 'http://localhost:3001',

@@ -183,6 +183,16 @@ describe('頁面路由 /p/:slug', () => {
         expect(csp).not.toContain('/rest/v1');
         expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     });
+
+    test('CSP 只為 Google Fonts 開放樣式與字型，且不允許內嵌 script／style', async () => {
+        service.isPublicPageAvailable.mockResolvedValue(false);
+        const res = await fetch(`${baseUrl}/p/nobody`);
+        const csp = res.headers.get('content-security-policy');
+        expect(csp).toContain("style-src 'self' https://fonts.googleapis.com");
+        expect(csp).toContain("font-src 'self' https://fonts.gstatic.com");
+        expect(csp).not.toContain('unsafe-inline');
+        expect(csp).not.toContain('unsafe-eval');
+    });
 });
 
 describe('管理員下架 API', () => {
