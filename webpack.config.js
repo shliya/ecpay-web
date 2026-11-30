@@ -42,6 +42,10 @@ module.exports = {
             'app/crowdfunding-settings.js'
         ),
         creatorPage: path.resolve(__dirname, 'app/creator-page.js'),
+        creatorPageSettings: path.resolve(
+            __dirname,
+            'app/creator-page-settings.js'
+        ),
     },
     output: {
         path: path.resolve(__dirname, 'public'),
@@ -318,6 +322,21 @@ module.exports = {
             ),
             filename: 'creator-page.html',
             chunks: ['creatorPage'],
+            inject: true,
+            scriptLoading: 'defer',
+            minify: {
+                removeComments: true,
+                collapseWhitespace: true,
+            },
+            cache: false,
+        }),
+        new HtmlWebpackPlugin({
+            template: path.resolve(
+                __dirname,
+                'app/templates/creator-page-settings.html'
+            ),
+            filename: 'creator-page-settings.html',
+            chunks: ['creatorPageSettings'],
             inject: true,
             scriptLoading: 'defer',
             minify: {

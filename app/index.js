@@ -77,6 +77,12 @@ const PAGE_CONFIG = {
         title: '🎯 大型募資',
         links: [],
     },
+    // 公開網址、存草稿、發佈都在編輯頁內，工具列不另放連結
+    'creator-page-settings': {
+        file: 'creator-page-settings.html',
+        title: '🪪 個人頁',
+        links: [],
+    },
     'crowdfunding-settings': {
         file: 'crowdfunding-settings.html',
         title: '🎯 大型募資設定',

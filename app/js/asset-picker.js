@@ -49,10 +49,15 @@ function formatBytes(bytes) {
 }
 
 /**
- * @param {{ merchantId: string, title?: string }} options
- * @returns {Promise<string|null>}
+ * @param {{ merchantId: string, title?: string, returnAsset?: boolean }} options
+ *   returnAsset：true 時回傳 { id, url }（個人頁要存 assetId），否則只回傳網址
+ * @returns {Promise<string|{ id: string, url: string }|null>} 取消時為 null
  */
-export function openAssetPicker({ merchantId, title = '選擇圖片' }) {
+export function openAssetPicker({
+    merchantId,
+    title = '選擇圖片',
+    returnAsset = false,
+}) {
     return new Promise(resolve => {
         const trimmedMerchantId = String(merchantId || '').trim();
         const previouslyFocusedElement = document.activeElement;
@@ -194,7 +199,7 @@ export function openAssetPicker({ merchantId, title = '選擇圖片' }) {
                     updateFooterButtons();
                 });
                 thumbButton.addEventListener('dblclick', () =>
-                    closePicker(asset.url)
+                    closePicker(asset)
                 );
                 listItem.append(thumbButton);
                 assetGrid.append(listItem);
@@ -289,8 +294,8 @@ export function openAssetPicker({ merchantId, title = '選擇圖片' }) {
             updateFooterButtons();
         }
 
-        /** 關閉彈窗並回傳選到的網址（取消時為 null） */
-        function closePicker(selectedUrl) {
+        /** 關閉彈窗並回傳選到的圖片（取消時為 null） */
+        function closePicker(selectedAsset) {
             document.removeEventListener('keydown', handleKeydown);
             document.body.classList.remove('ap-lock');
             backdrop.remove();
@@ -300,7 +305,15 @@ export function openAssetPicker({ merchantId, title = '選擇圖片' }) {
             ) {
                 previouslyFocusedElement.focus();
             }
-            resolve(selectedUrl || null);
+            if (!selectedAsset) {
+                resolve(null);
+                return;
+            }
+            resolve(
+                returnAsset
+                    ? { id: selectedAsset.id, url: selectedAsset.url }
+                    : selectedAsset.url
+            );
         }
 
         function handleKeydown(event) {
@@ -320,7 +333,7 @@ export function openAssetPicker({ merchantId, title = '選擇圖片' }) {
         confirmButton.addEventListener('click', () => {
             const selectedAsset = getSelectedAsset();
             if (selectedAsset) {
-                closePicker(selectedAsset.url);
+                closePicker(selectedAsset);
             }
         });
         deleteButton.addEventListener('click', deleteSelectedAsset);
