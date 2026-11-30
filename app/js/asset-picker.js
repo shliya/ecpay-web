@@ -92,7 +92,7 @@ export function openAssetPicker({ merchantId, title = '選擇圖片' }) {
             createElement(
                 'span',
                 'ap-dropzone-sub',
-                'PNG／JPG／GIF／WebP，單張 5MB 以內'
+                'PNG／JPG／GIF／WebP，單張 10MB 以內'
             )
         );
 

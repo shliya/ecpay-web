@@ -7,7 +7,7 @@
 import { getTotpToken } from './totp-guard.js';
 
 /** 與後端 lib/image-host 的 MAX_IMAGE_BYTES 一致，先在前端擋掉省流量 */
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const ACCEPT_IMAGE_TYPES = 'image/png,image/jpeg,image/gif,image/webp';
 
 const ALLOWED_TYPES = new Set(ACCEPT_IMAGE_TYPES.split(','));

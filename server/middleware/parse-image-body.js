@@ -7,7 +7,7 @@ const {
  * 把請求 body 讀成 Buffer（前端直接 fetch(url, { body: file })）。
  * 不用 multipart，免裝 multer；格式驗證交給 lib/image-host 看檔頭。
  *
- * 必須掛在驗證之後：未驗證的請求不該讓伺服器讀進 5MB。
+ * 必須掛在驗證之後：未驗證的請求不該讓伺服器讀進 10MB。
  *
  * 只接受 Content-Type: image/*。HTML 表單只能送出 urlencoded／multipart／text/plain，
  * 限定 image/* 後，跨站表單（CSRF）送來的內容在這裡就被拒絕，

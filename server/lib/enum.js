@@ -94,7 +94,7 @@ const ENUM_MERCHANT_ASSET_ERROR = {
 
 /** 商店圖庫的上限（前端 app/js/asset-api.js 的 MAX_UPLOAD_BYTES 需同步） */
 const MERCHANT_ASSET_LIMIT = {
-    MAX_IMAGE_BYTES: 5 * 1024 * 1024, // 單張上限
+    MAX_IMAGE_BYTES: 10 * 1024 * 1024, // 單張上限
     MAX_ASSETS_PER_MERCHANT: 200, // 每店張數上限
     MAX_BYTES_PER_MERCHANT: 200 * 1024 * 1024, // 每店總容量上限
     /**
