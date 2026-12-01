@@ -24,6 +24,26 @@ async function getEcpayConfigByMerchantId(merchantId) {
     return config;
 }
 
+/**
+ * 依 config id 取得公開頁需要的欄位。刻意只查這幾欄，
+ * 公開讀取路徑不把金流金鑰、TOTP 等敏感欄位載入記憶體。
+ * @param {number|string} id
+ */
+async function getEcpayConfigPublicFieldsById(id) {
+    if (id == null || !/^\d{1,18}$/.test(String(id))) return null;
+    return EcpayConfigModel.findOne({
+        where: { id: String(id) },
+        attributes: [
+            'id',
+            'merchantId',
+            'displayName',
+            'youtubeChannelHandle',
+            'youtubeChannelId',
+        ],
+        raw: true,
+    });
+}
+
 async function getPayuniMerchantIdByMerchantId(merchantId) {
     const config = await getEcpayConfigByMerchantId(merchantId);
     return config ? { payuniMerchantId: config.payuniMerchantId } : null;
@@ -119,10 +139,7 @@ async function findConfigsUsingIdentifier(identifier) {
     });
 }
 
-async function getOpayConfigByOpayMerchantId(
-    opayMerchantId,
-    { properties }
-) {
+async function getOpayConfigByOpayMerchantId(opayMerchantId, { properties }) {
     return EcpayConfigModel.findOne({
         where: { opayMerchantId },
         attributes: properties,
@@ -132,6 +149,7 @@ async function getOpayConfigByOpayMerchantId(
 
 module.exports = {
     getEcpayConfigByMerchantId,
+    getEcpayConfigPublicFieldsById,
     getEcpayConfigByDisplayName,
     getAllEcpayConfigs,
     createEcpayConfig,

@@ -13,19 +13,26 @@ const {
     recordTotpSuccess,
 } = require('../../lib/totp-attempt-limiter');
 const {
-    BIND_ERROR,
     bindMerchant,
     recordBindAudit,
 } = require('../../store/merchant-member');
+const {
+    ENUM_MERCHANT_BIND_ERROR,
+    ENUM_MERCHANT_BIND_ACTION,
+    ENUM_MERCHANT_BIND_RESULT,
+} = require('../../lib/enum');
 
 /** 綁定失敗原因 → HTTP 回應 */
 const BIND_ERROR_RESPONSE = {
-    [BIND_ERROR.MERCHANT_NOT_FOUND]: { status: 404, error: '商店不存在' },
-    [BIND_ERROR.ALREADY_BOUND_BY_OTHER]: {
+    [ENUM_MERCHANT_BIND_ERROR.MERCHANT_NOT_FOUND]: {
+        status: 404,
+        error: '商店不存在',
+    },
+    [ENUM_MERCHANT_BIND_ERROR.ALREADY_BOUND_BY_OTHER]: {
         status: 409,
         error: '這間商店已綁定其他 Google 帳號，如有疑問請聯絡管理者',
     },
-    [BIND_ERROR.USER_HAS_OTHER_MERCHANT]: {
+    [ENUM_MERCHANT_BIND_ERROR.USER_HAS_OTHER_MERCHANT]: {
         status: 409,
         error: '此 Google 帳號已綁定其他商店',
     },
@@ -66,8 +73,8 @@ module.exports = async (req, res) => {
             await recordBindAudit({
                 userId,
                 merchantId,
-                action: 'bind',
-                result: 'failed',
+                action: ENUM_MERCHANT_BIND_ACTION.BIND,
+                result: ENUM_MERCHANT_BIND_RESULT.FAILED,
                 reason: 'rate_limited',
                 ipAddress,
                 userAgent,
@@ -85,8 +92,8 @@ module.exports = async (req, res) => {
             await recordBindAudit({
                 userId,
                 merchantId,
-                action: 'bind',
-                result: 'failed',
+                action: ENUM_MERCHANT_BIND_ACTION.BIND,
+                result: ENUM_MERCHANT_BIND_RESULT.FAILED,
                 reason: 'merchant_not_found',
                 ipAddress,
                 userAgent,
@@ -108,8 +115,8 @@ module.exports = async (req, res) => {
             await recordBindAudit({
                 userId,
                 merchantId,
-                action: 'bind',
-                result: 'failed',
+                action: ENUM_MERCHANT_BIND_ACTION.BIND,
+                result: ENUM_MERCHANT_BIND_RESULT.FAILED,
                 reason: verification.reason,
                 ipAddress,
                 userAgent,
@@ -132,9 +139,9 @@ module.exports = async (req, res) => {
             await recordBindAudit({
                 userId,
                 merchantId,
-                action: 'bind',
+                action: ENUM_MERCHANT_BIND_ACTION.BIND,
                 method: verification.method,
-                result: 'failed',
+                result: ENUM_MERCHANT_BIND_RESULT.FAILED,
                 reason: result.code,
                 ipAddress,
                 userAgent,
@@ -164,9 +171,9 @@ module.exports = async (req, res) => {
         await recordBindAudit({
             userId,
             merchantId,
-            action: 'bind',
+            action: ENUM_MERCHANT_BIND_ACTION.BIND,
             method: verification.method,
-            result: 'success',
+            result: ENUM_MERCHANT_BIND_RESULT.SUCCESS,
             reason: result.created ? 'created' : 'already_bound',
             ipAddress,
             userAgent,
@@ -183,8 +190,8 @@ module.exports = async (req, res) => {
         console.error('[me] 綁定商店失敗:', error);
         await recordBindAudit({
             merchantId,
-            action: 'bind',
-            result: 'failed',
+            action: ENUM_MERCHANT_BIND_ACTION.BIND,
+            result: ENUM_MERCHANT_BIND_RESULT.FAILED,
             reason: 'server_error',
             ipAddress,
             userAgent,

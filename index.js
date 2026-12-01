@@ -62,6 +62,12 @@ app.get('/robots.txt', (req, res) => {
     res.type('text/plain');
     res.sendFile(path.join(__dirname, 'static', 'robots.txt'));
 });
+// 實況主個人頁：連結由實況主貼在頻道資訊，不讓搜尋引擎收錄（noindex + CSP）
+app.get(
+    '/p/:slug',
+    require('./server/route-handlers/creator-page/public-handlers')
+        .handleViewPage
+);
 
 sequelize
     .authenticate()

@@ -87,6 +87,7 @@
         "qrcode": "^1.5.4",
         "rimraf": "^5.0.5",
         "sequelize": "^6.37.7",
+        "sortablejs": "^1.15.7",
         "speakeasy": "^2.0.0",
         "style-loader": "^4.0.0",
         "umzug": "^3.8.3",

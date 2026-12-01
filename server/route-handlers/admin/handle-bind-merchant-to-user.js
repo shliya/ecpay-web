@@ -1,20 +1,28 @@
 const { getEcpayConfigByMerchantId } = require('../../store/ecpay-config');
 const { findAuthUserByEmail } = require('../../store/auth-user');
 const {
-    BIND_ERROR,
     bindMerchant,
     getActiveMemberByMerchantId,
     recordBindAudit,
 } = require('../../store/merchant-member');
+const {
+    ENUM_MERCHANT_BIND_ERROR,
+    ENUM_MERCHANT_BIND_METHOD,
+    ENUM_MERCHANT_BIND_ACTION,
+    ENUM_MERCHANT_BIND_RESULT,
+} = require('../../lib/enum');
 
 /** 綁定失敗原因 → HTTP 回應 */
 const BIND_ERROR_RESPONSE = {
-    [BIND_ERROR.MERCHANT_NOT_FOUND]: { status: 404, error: '商店不存在' },
-    [BIND_ERROR.ALREADY_BOUND_BY_OTHER]: {
+    [ENUM_MERCHANT_BIND_ERROR.MERCHANT_NOT_FOUND]: {
+        status: 404,
+        error: '商店不存在',
+    },
+    [ENUM_MERCHANT_BIND_ERROR.ALREADY_BOUND_BY_OTHER]: {
         status: 409,
         error: '這間商店已綁定其他帳號，請先解除綁定',
     },
-    [BIND_ERROR.USER_HAS_OTHER_MERCHANT]: {
+    [ENUM_MERCHANT_BIND_ERROR.USER_HAS_OTHER_MERCHANT]: {
         status: 409,
         error: '這個帳號已經綁定其他商店',
     },
@@ -76,15 +84,17 @@ module.exports = async (req, res) => {
         const bound = await bindMerchant({
             userId: user.id,
             merchantId,
-            boundVia: 'admin',
+            boundVia: ENUM_MERCHANT_BIND_METHOD.ADMIN,
         });
 
         await recordBindAudit({
             userId: user.id,
             merchantId,
-            action: 'bind',
-            method: 'admin',
-            result: bound.ok ? 'success' : 'failed',
+            action: ENUM_MERCHANT_BIND_ACTION.BIND,
+            method: ENUM_MERCHANT_BIND_METHOD.ADMIN,
+            result: bound.ok
+                ? ENUM_MERCHANT_BIND_RESULT.SUCCESS
+                : ENUM_MERCHANT_BIND_RESULT.FAILED,
             reason: bound.ok
                 ? `admin:${adminEmail || 'unknown'}`
                 : `${bound.code} admin:${adminEmail || 'unknown'}`,
@@ -121,9 +131,9 @@ module.exports = async (req, res) => {
         console.error('[admin] 指定綁定失敗:', error);
         await recordBindAudit({
             merchantId,
-            action: 'bind',
-            method: 'admin',
-            result: 'failed',
+            action: ENUM_MERCHANT_BIND_ACTION.BIND,
+            method: ENUM_MERCHANT_BIND_METHOD.ADMIN,
+            result: ENUM_MERCHANT_BIND_RESULT.FAILED,
             reason: `server_error admin:${adminEmail || 'unknown'}`,
             ipAddress,
             userAgent,

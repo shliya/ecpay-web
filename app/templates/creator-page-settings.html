@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>個人頁設定</title>
+</head>
+<body class="cpe-body">
+    <div class="cpe-app" id="creatorEditorApp" hidden>
+        <header class="cpe-topbar">
+            <span class="cpe-publish-state" id="publishState"></span>
+            <span class="cpe-dirty-state" id="dirtyState" hidden>有未儲存的變更</span>
+            <span class="cpe-spacer"></span>
+            <a class="cpe-button cpe-button--ghost" id="openPublicPageLink" href="#" target="_blank" rel="noopener" hidden>開啟公開頁</a>
+            <button type="button" class="cpe-button cpe-button--ghost" id="unpublishButton" hidden>取消發佈</button>
+            <button type="button" class="cpe-button cpe-button--ghost" id="saveDraftButton">存草稿</button>
+            <button type="button" class="cpe-button cpe-button--primary" id="publishButton">發佈</button>
+        </header>
+
+        <div class="cpe-slugbar">
+            <label class="cpe-slug-label" for="slugInput">公開網址</label>
+            <div class="cpe-slug-field">
+                <span class="cpe-slug-prefix" id="slugPrefix"></span>
+                <input id="slugInput" class="cpe-slug-input" autocomplete="off" spellcheck="false" maxlength="30" placeholder="your-name">
+            </div>
+            <button type="button" class="cpe-button cpe-button--ghost" id="saveSlugButton">儲存網址</button>
+            <button type="button" class="cpe-button cpe-button--ghost" id="copyLinkButton">複製連結</button>
+            <p class="cpe-slug-hint">小寫英文、數字、連字號，3～30 字。貼到 YouTube／Twitch 頻道資訊，觀眾就能點進來。</p>
+        </div>
+
+        <p class="cpe-status" id="statusMessage" role="status" aria-live="polite"></p>
+        <p class="cpe-disabled-notice" id="disabledNotice" hidden></p>
+
+        <main class="cpe-main">
+            <div class="cpe-editor-column">
+                <div class="cpe-tabs" role="tablist" aria-label="編輯分頁">
+                    <button type="button" class="cpe-tab" role="tab" id="blocksTab" aria-controls="blocksPanel" aria-selected="true">區塊</button>
+                    <button type="button" class="cpe-tab" role="tab" id="themeTab" aria-controls="themePanel" aria-selected="false">外觀</button>
+                </div>
+
+                <section class="cpe-panel" id="blocksPanel" role="tabpanel" aria-labelledby="blocksTab">
+                    <div class="cpe-profile-editor" id="profileEditor"></div>
+                    <ul class="cpe-block-list" id="blockList" aria-label="區塊列表（拖曳左側把手可排序）"></ul>
+                    <div class="cpe-add-block">
+                        <button type="button" class="cpe-button cpe-button--dashed" id="addBlockButton" aria-expanded="false" aria-controls="addBlockMenu">＋ 新增區塊</button>
+                        <div class="cpe-add-block-menu" id="addBlockMenu" hidden></div>
+                    </div>
+                </section>
+
+                <section class="cpe-panel" id="themePanel" role="tabpanel" aria-labelledby="themeTab" hidden></section>
+            </div>
+
+            <aside class="cpe-preview-column" aria-label="即時預覽">
+                <p class="cpe-preview-caption">即時預覽（觀眾看到的樣子）</p>
+                <div class="cpe-phone">
+                    <div class="cp-root cpe-preview-root" id="previewRoot"></div>
+                </div>
+            </aside>
+        </main>
+    </div>
+    <p class="cpe-loading" id="editorLoading">載入中…</p>
+</body>
+</html>

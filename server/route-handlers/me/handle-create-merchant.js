@@ -6,6 +6,11 @@ const {
     recordBindAudit,
     getMembershipsByUserId,
 } = require('../../store/merchant-member');
+const {
+    ENUM_MERCHANT_BIND_METHOD,
+    ENUM_MERCHANT_BIND_ACTION,
+    ENUM_MERCHANT_BIND_RESULT,
+} = require('../../lib/enum');
 
 /** 商店代號的格式限制，對齊 ecpay_config.merchantId 的欄位長度 */
 const MERCHANT_ID_PATTERN = /^[A-Za-z0-9_-]{1,50}$/;
@@ -89,15 +94,17 @@ module.exports = async (req, res) => {
         const bound = await bindMerchant({
             userId,
             merchantId,
-            boundVia: 'created',
+            boundVia: ENUM_MERCHANT_BIND_METHOD.CREATED,
         });
 
         await recordBindAudit({
             userId,
             merchantId,
-            action: 'bind',
-            method: 'created',
-            result: bound.ok ? 'success' : 'failed',
+            action: ENUM_MERCHANT_BIND_ACTION.BIND,
+            method: ENUM_MERCHANT_BIND_METHOD.CREATED,
+            result: bound.ok
+                ? ENUM_MERCHANT_BIND_RESULT.SUCCESS
+                : ENUM_MERCHANT_BIND_RESULT.FAILED,
             reason: bound.ok ? 'created_with_merchant' : bound.code,
             ipAddress,
             userAgent,

@@ -10,7 +10,6 @@ module.exports = {
         index: path.resolve(__dirname, 'app/index.js'),
         login: path.resolve(__dirname, 'app/login.js'),
         totpSetup: path.resolve(__dirname, 'app/totp-setup.js'),
-        ecpaySettings: path.resolve(__dirname, 'app/ecpay-setting.js'),
         settings: path.resolve(__dirname, 'app/settings.js'),
         event: path.resolve(__dirname, 'app/event.js'),
         eventList: path.resolve(__dirname, 'app/event-list.js'),
@@ -41,6 +40,11 @@ module.exports = {
         crowdfundingSettings: path.resolve(
             __dirname,
             'app/crowdfunding-settings.js'
+        ),
+        creatorPage: path.resolve(__dirname, 'app/creator-page.js'),
+        creatorPageSettings: path.resolve(
+            __dirname,
+            'app/creator-page-settings.js'
         ),
     },
     output: {
@@ -122,21 +126,6 @@ module.exports = {
             template: path.resolve(__dirname, 'app/templates/totp-setup.html'),
             filename: 'totp-setup.html',
             chunks: ['totpSetup'],
-            inject: true,
-            scriptLoading: 'defer',
-            minify: {
-                removeComments: true,
-                collapseWhitespace: true,
-            },
-            cache: false,
-        }),
-        new HtmlWebpackPlugin({
-            template: path.resolve(
-                __dirname,
-                'app/templates/ecpay-setting.html'
-            ),
-            filename: 'ecpay-setting.html',
-            chunks: ['ecpaySettings'],
             inject: true,
             scriptLoading: 'defer',
             minify: {
@@ -325,6 +314,37 @@ module.exports = {
             },
             cache: false,
         }),
+        // 實況主個人頁：正式站由 server 的 GET /p/:slug 回傳（帶 noindex 與 CSP）
+        new HtmlWebpackPlugin({
+            template: path.resolve(
+                __dirname,
+                'app/templates/creator-page.html'
+            ),
+            filename: 'creator-page.html',
+            chunks: ['creatorPage'],
+            inject: true,
+            scriptLoading: 'defer',
+            minify: {
+                removeComments: true,
+                collapseWhitespace: true,
+            },
+            cache: false,
+        }),
+        new HtmlWebpackPlugin({
+            template: path.resolve(
+                __dirname,
+                'app/templates/creator-page-settings.html'
+            ),
+            filename: 'creator-page-settings.html',
+            chunks: ['creatorPageSettings'],
+            inject: true,
+            scriptLoading: 'defer',
+            minify: {
+                removeComments: true,
+                collapseWhitespace: true,
+            },
+            cache: false,
+        }),
         new HtmlWebpackPlugin({
             template: path.resolve(
                 __dirname,
@@ -388,7 +408,10 @@ module.exports = {
         ],
         compress: true,
         port: 9000,
-        historyApiFallback: true,
+        // 開發時 /p/{slug} 直接給個人頁（正式站由 server 路由處理）
+        historyApiFallback: {
+            rewrites: [{ from: /^\/p\/[^/]+\/?$/, to: '/creator-page.html' }],
+        },
         proxy: {
             context: ['/api'],
             target: 'http://localhost:3001',

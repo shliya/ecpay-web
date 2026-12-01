@@ -129,6 +129,38 @@ npm run migrate
 
 ---
 
+## 005：商店圖庫（`005-create-merchant-assets`）
+
+建立 `merchant_assets`，記錄商店主上傳到圖床的圖片（只存 URL，圖片本體在圖床）。
+
+圖床目前用 **Supabase Storage**，執行前先準備：
+
+1. Supabase 後台 → Storage → New bucket，名稱 `merchant-assets`，勾選 **Public bucket**
+2. 環境變數（正式／本地各自設定）：
+
+   ```env
+   SUPABASE_URL=https://<project-ref>.supabase.co
+   SUPABASE_SERVICE_ROLE_KEY=<Project Settings → API → service_role，只放後端>
+   SUPABASE_STORAGE_BUCKET=merchant-assets   # 可省略，預設就是這個
+   IMAGE_HOST=supabase                       # 可省略；未來換圖床時改這裡
+   ASSET_TOTAL_MAX_MB=800                    # 可省略；全站圖片總容量上限，依 Supabase 方案調整
+   ```
+
+   全站上限用來防止有人開多個帳號塞滿 Supabase：達到上限後上傳 API 回 503，
+   server log 會出現「全站圖片空間已達上限」。預設 800MB（免費方案 1GB 留餘裕），
+   升級方案後調高這個值即可。
+
+然後：
+
+```powershell
+npm run migrate
+```
+
+沒設金鑰時伺服器照常啟動，只有上傳 API 會回 503。
+換圖床的方式見 `server/lib/image-host/index.js` 開頭註解。
+
+---
+
 ## 新增 migration
 
 1. 在 `server/migration/umzug/` 新增檔案，檔名用排序前綴：

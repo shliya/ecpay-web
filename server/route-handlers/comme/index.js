@@ -1,6 +1,5 @@
 module.exports = {
     handleGetEcpayRequest: require('./handle-get-ecpay-data'),
-    handleCreateEcpaySettingRequest: require('./handle-create-ecpay-setting'),
     handleGetEcpayMerchantRequest: require('./handle-get-ecpay-merchant'),
     handleGetEcpayDonationsRequest: require('./handle-get-ecpay-donation'),
     handleGetEcpayDonationsPublicRequest: require('./handle-get-ecpay-donations-public'),
@@ -14,7 +13,6 @@ module.exports = {
     // PAYUNi相關API
     handleGetPayuniNotifyRequest: require('./handle-get-payuni-notify'),
     handleCreateDonatePayuniRequest: require('./handle-create-donate-payuni'),
-    handleCreatePayuniSettingRequest: require('./handle-create-payuni-setting'),
     handleCreateDonateOpayRequest: require('./handle-create-donate-opay'),
     handleListCrowdfundingPagesRequest: require('./handle-list-crowdfunding-pages'),
     handleGetCrowdfundingPageRequest: require('./handle-get-crowdfunding-page'),
