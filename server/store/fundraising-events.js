@@ -13,17 +13,26 @@ async function resolveEcpayConfigId(merchantId) {
     return config ? config.id : null;
 }
 
-async function getActiveFundraisingEventsByEcpayConfigId(ecpayConfigId) {
+/**
+ * @param {number|string} ecpayConfigId
+ * @param {object} [options]
+ * @param {boolean} [options.includeInactive] 一併列出已結束（含過期與手動關閉）的活動
+ */
+async function getFundraisingEventsByEcpayConfigId(
+    ecpayConfigId,
+    { includeInactive = false } = {}
+) {
+    const where = { ecpayConfigId };
+    if (!includeInactive) {
+        where.status = {
+            [Op.or]: [
+                ENUM_FUNDRAISING_EVENT_STATUS.ACTIVE,
+                ENUM_FUNDRAISING_EVENT_STATUS.PAUSE,
+            ],
+        };
+    }
     return FundraisingEvents.findAll({
-        where: {
-            ecpayConfigId,
-            status: {
-                [Op.or]: [
-                    ENUM_FUNDRAISING_EVENT_STATUS.ACTIVE,
-                    ENUM_FUNDRAISING_EVENT_STATUS.PAUSE,
-                ],
-            },
-        },
+        where,
         order: [['created_at', 'DESC']],
     });
 }
@@ -53,43 +62,6 @@ async function getFundraisingEventByIdAndEcpayConfigId(id, ecpayConfigId) {
             id,
             ecpayConfigId,
         },
-    });
-}
-
-async function updateFundraisingEventByIdAndMerchantId(
-    id,
-    merchantId,
-    { type, eventName }
-) {
-    const ecpayConfigId = await resolveEcpayConfigId(merchantId);
-    if (ecpayConfigId == null) return [0];
-    return updateFundraisingEventByIdAndEcpayConfigId(id, ecpayConfigId, {
-        type,
-        eventName,
-    });
-}
-
-async function updateFundraisingEventByIdAndEcpayConfigId(
-    id,
-    ecpayConfigId,
-    { type, eventName }
-) {
-    const where = {
-        id,
-        ecpayConfigId,
-    };
-    const update = {};
-    if (eventName) {
-        update.eventName = eventName;
-    }
-    if (type) {
-        where.type = type;
-    }
-    if (Object.keys(update).length > 0) {
-        update.updated_at = new Date();
-    }
-    return FundraisingEvents.update(update, {
-        where,
     });
 }
 
@@ -148,26 +120,30 @@ async function disableFundraisingEventByIdAndEcpayConfigId(id, ecpayConfigId) {
     );
 }
 
-async function enableFundraisingEventByIdAndMerchantId(id, merchantId) {
-    const ecpayConfigId = await resolveEcpayConfigId(merchantId);
-    if (ecpayConfigId == null) return [0];
-    return enableFundraisingEventByIdAndEcpayConfigId(id, ecpayConfigId);
-}
-
-async function enableFundraisingEventByIdAndEcpayConfigId(id, ecpayConfigId) {
-    const where = {
-        id,
-        ecpayConfigId,
-    };
-    return FundraisingEvents.update(
-        {
-            status: ENUM_FUNDRAISING_EVENT_STATUS.ACTIVE,
-            updated_at: new Date(),
-        },
-        {
-            where,
-        }
-    );
+/**
+ * 更新活動欄位（標題、起迄、狀態），只寫入有帶的欄位。
+ * 驗證由 service 負責；這裡以商店範圍限定，避免跨店更新。
+ * @param {number|string} id
+ * @param {number|string} ecpayConfigId
+ * @param {object} fields
+ * @param {string} [fields.eventName]
+ * @param {Date} [fields.startMonth]
+ * @param {Date} [fields.endMonth]
+ * @param {number} [fields.status]
+ */
+async function updateFundraisingEventFieldsByIdAndEcpayConfigId(
+    id,
+    ecpayConfigId,
+    { eventName, startMonth, endMonth, status } = {}
+) {
+    const update = { updated_at: new Date() };
+    if (eventName !== undefined) update.eventName = eventName;
+    if (startMonth !== undefined) update.startMonth = startMonth;
+    if (endMonth !== undefined) update.endMonth = endMonth;
+    if (status !== undefined) update.status = status;
+    return FundraisingEvents.update(update, {
+        where: { id, ecpayConfigId },
+    });
 }
 
 async function pauseFundraisingEventByIdAndMerchantId(id, merchantId) {
@@ -214,18 +190,15 @@ async function expireOutdatedEvents() {
 }
 
 module.exports = {
-    getActiveFundraisingEventsByEcpayConfigId,
+    getFundraisingEventsByEcpayConfigId,
     createFundraisingEvent,
     getTransaction,
     getFundraisingEventByIdAndMerchantId,
     getFundraisingEventByIdAndEcpayConfigId,
-    updateFundraisingEventByIdAndMerchantId,
-    updateFundraisingEventByIdAndEcpayConfigId,
+    updateFundraisingEventFieldsByIdAndEcpayConfigId,
     batchUpdateFundraisingEventByEcpayConfigId,
     disableFundraisingEventByIdAndMerchantId,
     disableFundraisingEventByIdAndEcpayConfigId,
-    enableFundraisingEventByIdAndMerchantId,
-    enableFundraisingEventByIdAndEcpayConfigId,
     pauseFundraisingEventByIdAndMerchantId,
     pauseFundraisingEventByIdAndEcpayConfigId,
     expireOutdatedEvents,

@@ -3,6 +3,14 @@ const ENUM_FUNDRAISING_EVENT_STATUS = {
     ACTIVE: 1, //啟動
     PAUSE: 2, //暫停
 };
+/** 編輯／重新開啟募資活動失敗的原因 */
+const ENUM_FUNDRAISING_EVENT_ERROR = {
+    NOT_FOUND: 'not_found',
+    INVALID_NAME: 'invalid_name',
+    INVALID_DATE: 'invalid_date',
+    END_NOT_AFTER_START: 'end_not_after_start',
+    END_NOT_IN_FUTURE: 'end_not_in_future',
+};
 const ENUM_FUNDRAISING_EVENT_TYPE = {
     DOWN: 1, // 下降
     UP: 2, // 上升
@@ -234,6 +242,7 @@ const CREATOR_PAGE_RESERVED_SLUGS = [
 module.exports = {
     ENUM_FUNDRAISING_EVENT_STATUS,
     ENUM_FUNDRAISING_EVENT_TYPE,
+    ENUM_FUNDRAISING_EVENT_ERROR,
     ENUM_ICHIBAN_EVENT_STATUS,
     ENUM_ICHIBAN_CARD_STATUS,
     ENUM_DONATION_TYPE,

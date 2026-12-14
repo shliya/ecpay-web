@@ -3,6 +3,9 @@ const router = new express.Router();
 const requireMerchantAuth = require('../../middleware/require-merchant-auth');
 const { safeEqualString } = require('../../lib/safe-equal');
 const {
+    isIncludeInactiveQuery,
+} = require('../../lib/fundraising-event-list-query');
+const {
     handleGetFundraisingEventsRequest,
     handleCreateFundraisingEventRequest,
     handleGetFundraisingEventRequest,
@@ -22,7 +25,23 @@ function requireInternalApiKey(req, res, next) {
     next();
 }
 
-router.get('/merchantId=:merchantId', handleGetFundraisingEventsRequest);
+/**
+ * 列表維持公開（只回進行中／暫停中的活動）；
+ * 要連已結束的歷史活動一起看，必須是這間店的後台身分。
+ */
+function requireAuthWhenIncludingInactive(req, res, next) {
+    if (isIncludeInactiveQuery(req.query)) {
+        requireMerchantAuth(req, res, next);
+        return;
+    }
+    next();
+}
+
+router.get(
+    '/merchantId=:merchantId',
+    requireAuthWhenIncludingInactive,
+    handleGetFundraisingEventsRequest
+);
 router.get('/id=:id/merchantId=:merchantId', handleGetFundraisingEventRequest);
 
 router.post('/', requireMerchantAuth, handleCreateFundraisingEventRequest);
