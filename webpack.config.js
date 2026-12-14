@@ -412,12 +412,15 @@ module.exports = {
         historyApiFallback: {
             rewrites: [{ from: /^\/p\/[^/]+\/?$/, to: '/creator-page.html' }],
         },
-        proxy: {
-            context: ['/api'],
-            target: 'http://localhost:3001',
-            secure: false,
-            changeOrigin: true,
-        },
+        // webpack-dev-server v5 起 proxy 必須是陣列
+        proxy: [
+            {
+                context: ['/api'],
+                target: 'http://localhost:3001',
+                secure: false,
+                changeOrigin: true,
+            },
+        ],
         hot: true,
         liveReload: false,
     },
@@ -442,8 +445,14 @@ module.exports = {
         },
     },
     performance: {
-        hints: 'warning',
+        // dev server 會注入 HMR 且不壓縮，檔案大小沒有參考價值，
+        // 還會變成瀏覽器上的警告浮層；只在一般打包（npm run build）時檢查
+        hints: process.env.WEBPACK_SERVE ? false : 'warning',
         maxEntrypointSize: 512000,
         maxAssetSize: 512000,
+        // 字型檔不列入大小檢查：中文字型（LINE Seed TW）本來就有數 MB，
+        // 只在大型募資頁按需載入；JS／CSS 超過上限仍會警告
+        assetFilter: assetFilename =>
+            !/\.(woff2?|ttf|otf|eot)$/i.test(assetFilename),
     },
 };
