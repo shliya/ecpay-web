@@ -48,3 +48,6 @@ tools
 /server/db/test-data/
 /static/crowdfunding-data/
 /app/assest/bellll.wav
+
+# 本機開發用的 PostgreSQL（各自的開發環境，不進版控）
+/docker-compose.yml
