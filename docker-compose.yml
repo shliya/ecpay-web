@@ -1,0 +1,29 @@
+# 本機開發用 PostgreSQL。帳密只用於本機，正式站走 Supabase（DATABASE_URL）。
+#
+#   docker compose up -d        啟動
+#   docker compose down         停止（資料保留在 volume）
+#   docker compose down -v      停止並清空資料
+#
+# 對外開 5433，避免跟本機其他已佔用 5432 的 PostgreSQL 衝突。
+services:
+    postgres:
+        image: postgres:17
+        container_name: ecpay-web-postgres
+        restart: unless-stopped
+        environment:
+            POSTGRES_USER: ecpay
+            POSTGRES_PASSWORD: ecpay_local
+            POSTGRES_DB: ecpay_web
+            TZ: UTC
+        ports:
+            - '5433:5432'
+        volumes:
+            - ecpay-web-pgdata:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U ecpay -d ecpay_web']
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+volumes:
+    ecpay-web-pgdata:
