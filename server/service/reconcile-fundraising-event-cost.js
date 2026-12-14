@@ -5,17 +5,82 @@
 const FundraisingEvents = require('../model/fundraising-events');
 const DonationStore = require('../store/donation');
 const { resolveEcpayConfigId } = require('../store/fundraising-events');
+const { toUtcDateOnly } = require('../lib/fundraising-event-dates');
 
 /** 與 app/event-list.js `toDateOnlyParam`：活動時間轉 UTC 日期字串 */
-function fundraisingDateToUtcDateOnly(value) {
-    if (value == null || value === '') {
-        return '';
+const fundraisingDateToUtcDateOnly = toUtcDateOnly;
+
+const RECONCILE_RESULT = {
+    SKIPPED: 'skipped',
+    UNCHANGED: 'unchanged',
+    CORRECTED: 'corrected',
+};
+
+/**
+ * 重算單一活動的 cost：活動起迄期間內的斗內加總。
+ * @param {object} row FundraisingEvents 資料列
+ * @param {object} [options]
+ * @param {boolean} [options.dryRun] 只統計不落庫
+ * @param {boolean} [options.verbose] 詳細紀錄
+ * @returns {Promise<{ result: string, cost?: number }>}
+ */
+async function reconcileFundraisingEventCost(row, options = {}) {
+    const dryRun = Boolean(options.dryRun);
+    const verbose = Boolean(options.verbose);
+
+    const ecpayConfigId =
+        row.ecpayConfigId != null
+            ? row.ecpayConfigId
+            : await resolveEcpayConfigId(row.merchantId);
+
+    if (ecpayConfigId == null) {
+        if (verbose) {
+            console.warn(
+                `[reconcile-fundraising-event-cost] 略過事件 id=${row.id}（無法解析 ecpayConfigId）`
+            );
+        }
+        return { result: RECONCILE_RESULT.SKIPPED };
     }
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) {
-        return '';
+
+    const startStr = fundraisingDateToUtcDateOnly(row.startMonth);
+    const endStr = fundraisingDateToUtcDateOnly(row.endMonth);
+    if (!startStr || !endStr) {
+        if (verbose) {
+            console.warn(
+                `[reconcile-fundraising-event-cost] 略過事件 id=${row.id}（日期無效）`
+            );
+        }
+        return { result: RECONCILE_RESULT.SKIPPED };
     }
-    return d.toISOString().slice(0, 10);
+
+    const expected =
+        await DonationStore.sumDonationCostByEcpayConfigIdAndDateRange(
+            ecpayConfigId,
+            startStr,
+            endStr
+        );
+
+    const stored = Number(row.cost) || 0;
+    if (expected === stored) {
+        return { result: RECONCILE_RESULT.UNCHANGED, cost: stored };
+    }
+
+    console.log(
+        `[reconcile-fundraising-event-cost] 校正 id=${row.id} name="${row.eventName}" cost ${stored} → ${expected}` +
+            `（期間 ${startStr} ~ ${endStr}）`
+    );
+
+    if (!dryRun) {
+        await FundraisingEvents.update(
+            {
+                cost: expected,
+                updated_at: new Date(),
+            },
+            { where: { id: row.id } }
+        );
+    }
+
+    return { result: RECONCILE_RESULT.CORRECTED, cost: expected };
 }
 
 /**
@@ -38,60 +103,14 @@ async function reconcileFundraisingEventCosts(options = {}) {
 
     for (const row of events) {
         scanned += 1;
-        let ecpayConfigId =
-            row.ecpayConfigId != null
-                ? row.ecpayConfigId
-                : await resolveEcpayConfigId(row.merchantId);
-
-        if (ecpayConfigId == null) {
+        const { result } = await reconcileFundraisingEventCost(row, {
+            dryRun,
+            verbose,
+        });
+        if (result === RECONCILE_RESULT.SKIPPED) {
             skipped += 1;
-            if (verbose) {
-                console.warn(
-                    `[reconcile-fundraising-event-cost] 略過事件 id=${row.id}（無法解析 ecpayConfigId）`
-                );
-            }
-            continue;
-        }
-
-        const startStr = fundraisingDateToUtcDateOnly(row.startMonth);
-        const endStr = fundraisingDateToUtcDateOnly(row.endMonth);
-        if (!startStr || !endStr) {
-            skipped += 1;
-            if (verbose) {
-                console.warn(
-                    `[reconcile-fundraising-event-cost] 略過事件 id=${row.id}（日期無效）`
-                );
-            }
-            continue;
-        }
-
-        const expected =
-            await DonationStore.sumDonationCostByEcpayConfigIdAndDateRange(
-                ecpayConfigId,
-                startStr,
-                endStr
-            );
-
-        const stored = Number(row.cost) || 0;
-        if (expected === stored) {
-            continue;
-        }
-
-        corrected += 1;
-
-        console.log(
-            `[reconcile-fundraising-event-cost] 校正 id=${row.id} name="${row.eventName}" cost ${stored} → ${expected}` +
-                `（期間 ${startStr} ~ ${endStr}）`
-        );
-
-        if (!dryRun) {
-            await FundraisingEvents.update(
-                {
-                    cost: expected,
-                    updated_at: new Date(),
-                },
-                { where: { id: row.id } }
-            );
+        } else if (result === RECONCILE_RESULT.CORRECTED) {
+            corrected += 1;
         }
     }
 
@@ -104,5 +123,7 @@ async function reconcileFundraisingEventCosts(options = {}) {
 
 module.exports = {
     reconcileFundraisingEventCosts,
+    reconcileFundraisingEventCost,
+    RECONCILE_RESULT,
     fundraisingDateToUtcDateOnly,
 };

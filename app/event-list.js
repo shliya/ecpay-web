@@ -10,11 +10,20 @@ import ActiveStatusKeeper from './js/active-keeper.js';
 import { ensureTotpSession, getTotpToken } from './js/totp-guard.js';
 
 // 儲存事件列表狀態
+const SHOW_INACTIVE_STORAGE_KEY = 'eventList.showInactive';
+
+const EVENT_STATUS = {
+    INACTIVE: 0,
+    ACTIVE: 1,
+    PAUSE: 2,
+};
+
 let eventListState = {
     events: [],
     isLoading: false,
     merchantId: null,
     editingEvent: null,
+    showInactive: localStorage.getItem(SHOW_INACTIVE_STORAGE_KEY) === '1',
 };
 
 const DONATION_TYPE = {
@@ -111,9 +120,14 @@ function bindEventListeners() {
     const closeModal = document.getElementById('closeModal');
     const cancelBtn = document.getElementById('cancelBtn');
     const createForm = document.getElementById('createEventForm');
-    const closeEditTitleModal = document.getElementById('closeEditTitleModal');
-    const cancelEditTitleBtn = document.getElementById('cancelEditTitleBtn');
-    const editTitleForm = document.getElementById('editTitleForm');
+    const showInactiveToggle = document.getElementById('showInactiveToggle');
+
+    if (showInactiveToggle) {
+        showInactiveToggle.checked = eventListState.showInactive;
+        showInactiveToggle.addEventListener('change', handleToggleShowInactive);
+    }
+
+    bindEditEventModal();
 
     if (homeBtn) {
         homeBtn.addEventListener('click', handleGoHome);
@@ -144,27 +158,6 @@ function bindEventListeners() {
         modal.addEventListener('click', e => {
             if (e.target === modal) {
                 handleHideCreateModal();
-            }
-        });
-    }
-
-    if (closeEditTitleModal) {
-        closeEditTitleModal.addEventListener('click', handleHideEditTitleModal);
-    }
-
-    if (cancelEditTitleBtn) {
-        cancelEditTitleBtn.addEventListener('click', handleHideEditTitleModal);
-    }
-
-    if (editTitleForm) {
-        editTitleForm.addEventListener('submit', handleEditTitle);
-    }
-
-    const editTitleModal = document.getElementById('editTitleModal');
-    if (editTitleModal) {
-        editTitleModal.addEventListener('click', e => {
-            if (e.target === editTitleModal) {
-                handleHideEditTitleModal();
             }
         });
     }
@@ -298,8 +291,11 @@ async function loadEventList(merchantId) {
 
     try {
         console.log(`Loading events for merchant ${merchantId}...`);
+        // 已結束的活動只回給後台身分，所以要帶驗證資訊
+        const query = eventListState.showInactive ? '?includeInactive=1' : '';
         const response = await fetch(
-            `/api/v1/fundraising-events/merchantId=${merchantId}`
+            `/api/v1/fundraising-events/merchantId=${encodeURIComponent(merchantId)}${query}`,
+            { headers: buildAuthHeaders() }
         );
 
         if (!response.ok) {
@@ -330,7 +326,7 @@ function renderEventList(events) {
     if (!events || events.length === 0) {
         eventListContainer.innerHTML = `
             <div class="empty-state">
-                <p>目前沒有斗內活動</p>
+                <p>${eventListState.showInactive ? '目前沒有斗內活動' : '目前沒有進行中的斗內活動'}</p>
             </div>
         `;
         return;
@@ -374,6 +370,14 @@ function createEventCard(event) {
               ? 'pause'
               : 'inactive';
     const typeText = eventType === 1 ? '倒扣模式' : '累積模式';
+    // 編輯／開啟／恢復都會打開同一個編輯視窗，需要活動的完整資訊
+    const editDataAttrs = `
+            data-merchant-id="${escapeHtml(String(event.merchantId || ''))}"
+            data-event-id="${escapeHtml(String(event.id))}"
+            data-event-name="${escapeHtml(event.eventName)}"
+            data-start-date="${escapeHtml(toDateOnlyParam(event.startMonth))}"
+            data-end-date="${escapeHtml(toDateOnlyParam(event.endMonth))}"
+            data-status="${escapeHtml(String(event.status))}"`;
 
     return `
         <div class="event-card" data-event-id="${event.id}">
@@ -415,11 +419,8 @@ function createEventCard(event) {
                         data-end-date="${escapeHtml(toDateOnlyParam(event.endMonth))}">
                     查看斗內
                 </button>
-                <button class="btn btn-secondary edit-title-btn" 
-                        data-merchant-id="${event.merchantId}" 
-                        data-event-id="${event.id}"
-                        data-event-name="${escapeHtml(event.eventName)}">
-                    編輯標題
+                <button class="btn btn-secondary edit-event-btn" ${editDataAttrs}>
+                    編輯
                 </button>
                 ${
                     event.status === 1
@@ -437,9 +438,7 @@ function createEventCard(event) {
     `
                         : event.status === 2
                           ? `
-    <button class="btn btn-success resume-event-btn" 
-            data-merchant-id="${event.merchantId}" 
-            data-event-id="${event.id}">
+    <button class="btn btn-success resume-event-btn" ${editDataAttrs}>
         恢復活動
     </button>
     <button class="btn btn-danger disable-event-btn" 
@@ -449,9 +448,7 @@ function createEventCard(event) {
     </button>
     `
                           : `
-    <button class="btn btn-secondary enable-event-btn" 
-            data-merchant-id="${event.merchantId}" 
-            data-event-id="${event.id}">
+    <button class="btn btn-secondary enable-event-btn" ${editDataAttrs}>
         開啟活動
     </button>
     <button class="btn btn-secondary" disabled>
@@ -471,7 +468,7 @@ function bindEventCardListeners() {
     const enableEventBtns = document.querySelectorAll('.enable-event-btn');
     const pauseEventBtns = document.querySelectorAll('.pause-event-btn');
     const resumeEventBtns = document.querySelectorAll('.resume-event-btn');
-    const editTitleBtns = document.querySelectorAll('.edit-title-btn');
+    const editEventBtns = document.querySelectorAll('.edit-event-btn');
     const viewDonationsBtns = document.querySelectorAll('.view-donations-btn');
 
     viewEventBtns.forEach(btn => {
@@ -483,8 +480,11 @@ function bindEventCardListeners() {
     disableEventBtns.forEach(btn => {
         btn.addEventListener('click', handleDisableEvent);
     });
+    // 開啟已關閉的活動 = 打開編輯視窗並預設勾選「儲存後開啟」
     enableEventBtns.forEach(btn => {
-        btn.addEventListener('click', handleEnableEvent);
+        btn.addEventListener('click', e =>
+            handleShowEditEventModal(e, { reopen: true })
+        );
     });
     pauseEventBtns.forEach(btn => {
         btn.addEventListener('click', handlePauseEvent);
@@ -492,8 +492,8 @@ function bindEventCardListeners() {
     resumeEventBtns.forEach(btn => {
         btn.addEventListener('click', handleResumeEvent);
     });
-    editTitleBtns.forEach(btn => {
-        btn.addEventListener('click', handleShowEditTitleModal);
+    editEventBtns.forEach(btn => {
+        btn.addEventListener('click', e => handleShowEditEventModal(e));
     });
 }
 
@@ -813,55 +813,6 @@ async function handleDisableEvent(event) {
     }
 }
 
-async function handleEnableEvent(event) {
-    const merchantId = event.target.getAttribute('data-merchant-id');
-    const eventId = event.target.getAttribute('data-event-id');
-
-    if (!merchantId || !eventId) return;
-
-    const button = event.target;
-    const originalText = button.textContent;
-
-    try {
-        button.disabled = true;
-        button.textContent = '開啟中...';
-
-        console.log(`Enabling event: ${eventId} for merchant: ${merchantId}`);
-
-        const response = await fetch(
-            `/api/v1/fundraising-events/id=${encodeURIComponent(eventId)}/merchantId=${encodeURIComponent(merchantId)}/status/enable`,
-            {
-                method: 'PATCH',
-                headers: buildAuthHeaders({
-                    'Content-Type': 'application/json',
-                }),
-                body: JSON.stringify({
-                    status: 1, // 設定為啟動狀態
-                }),
-            }
-        );
-
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new Error(
-                errorData.message || `HTTP error! status: ${response.status}`
-            );
-        }
-
-        // 重新載入列表
-        await loadEventList(eventListState.merchantId);
-
-        showSuccess('活動已成功開啟！');
-    } catch (error) {
-        console.error('開啟活動失敗:', error);
-        showError(`開啟活動失敗：${error.message}`);
-
-        // 恢復按鈕狀態
-        button.disabled = false;
-        button.textContent = originalText;
-    }
-}
-
 async function handlePauseEvent(event) {
     const merchantId = event.target.getAttribute('data-merchant-id');
     const eventId = event.target.getAttribute('data-event-id');
@@ -914,6 +865,12 @@ async function handleResumeEvent(event) {
 
     if (!merchantId || !eventId) return;
 
+    // 暫停期間已經過了結束日：直接恢復會在一小時內被排程關掉，先讓使用者改日期
+    if (!isEndDateInFuture(event.target.getAttribute('data-end-date'))) {
+        handleShowEditEventModal(event, { reopen: true });
+        return;
+    }
+
     const button = event.target;
     const originalText = button.textContent;
 
@@ -930,16 +887,15 @@ async function handleResumeEvent(event) {
                 headers: buildAuthHeaders({
                     'Content-Type': 'application/json',
                 }),
-                body: JSON.stringify({
-                    status: 1, // 設定為啟動狀態
-                }),
             }
         );
 
         if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
             throw new Error(
-                errorData.message || `HTTP error! status: ${response.status}`
+                errorData.error ||
+                    errorData.message ||
+                    `HTTP error! status: ${response.status}`
             );
         }
 
@@ -957,82 +913,214 @@ async function handleResumeEvent(event) {
     }
 }
 
-// 顯示編輯標題彈出視窗
-function handleShowEditTitleModal(event) {
-    const merchantId = event.target.getAttribute('data-merchant-id');
-    const eventId = event.target.getAttribute('data-event-id');
-    const eventName = event.target.getAttribute('data-event-name');
-
-    if (!merchantId || !eventId) return;
-
-    eventListState.editingEvent = {
-        merchantId,
-        eventId,
-        originalName: eventName,
-    };
-
-    const modal = document.getElementById('editTitleModal');
-    const input = document.getElementById('editEventName');
-
-    if (modal && input) {
-        input.value = eventName || '';
-        modal.style.display = 'flex';
-
-        setTimeout(() => {
-            input.focus();
-            input.select();
-        }, 100);
+// 切換「顯示已結束活動」
+async function handleToggleShowInactive(event) {
+    eventListState.showInactive = event.target.checked;
+    localStorage.setItem(
+        SHOW_INACTIVE_STORAGE_KEY,
+        eventListState.showInactive ? '1' : '0'
+    );
+    if (eventListState.merchantId) {
+        await loadEventList(eventListState.merchantId);
     }
 }
 
-// 隱藏編輯標題彈出視窗
-function handleHideEditTitleModal() {
-    const modal = document.getElementById('editTitleModal');
+/** 台灣時間的今天 YYYY-MM-DD，與後端 isEndDateInFuture 的判斷一致 */
+function getTaipeiTodayDateOnly() {
+    return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** YYYY-MM-DD 加減天數 */
+function addDaysToDateOnly(dateOnly, days) {
+    const date = new Date(`${dateOnly}T00:00:00.000Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+}
+
+/** 結束日是否最早明天；早於此的活動一小時內就會被排程關掉 */
+function isEndDateInFuture(endDateOnly) {
+    return Boolean(endDateOnly) && endDateOnly > getTaipeiTodayDateOnly();
+}
+
+function bindEditEventModal() {
+    const modal = document.getElementById('editEventModal');
+    const closeBtn = document.getElementById('closeEditEventModal');
+    const cancelBtn = document.getElementById('cancelEditEventBtn');
+    const form = document.getElementById('editEventForm');
+    const reopenInput = document.getElementById('editReopen');
+
+    if (closeBtn) {
+        closeBtn.addEventListener('click', handleHideEditEventModal);
+    }
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', handleHideEditEventModal);
+    }
+    if (form) {
+        form.addEventListener('submit', handleEditEvent);
+    }
+    if (reopenInput) {
+        reopenInput.addEventListener('change', updateEditEndMonthHint);
+    }
+    if (modal) {
+        modal.addEventListener('click', e => {
+            if (e.target === modal) {
+                handleHideEditEventModal();
+            }
+        });
+    }
+}
+
+/**
+ * 結束日期的提示與可選範圍：
+ * 儲存後仍是進行中／暫停中的活動，結束日最早要是明天，否則一小時內就會被排程關掉；
+ * 已關閉又不開啟的活動只是修正紀錄，不限制。
+ */
+function updateEditEndMonthHint() {
+    const editing = eventListState.editingEvent;
+    const endInput = document.getElementById('editEndMonth');
+    const hint = document.getElementById('editEndMonthHint');
+    const reopenInput = document.getElementById('editReopen');
+    if (!editing || !endInput || !hint) return;
+
+    const reopen = Boolean(reopenInput && reopenInput.checked);
+    const staysOpen = reopen || editing.status !== EVENT_STATUS.INACTIVE;
+
+    endInput.min = staysOpen
+        ? addDaysToDateOnly(getTaipeiTodayDateOnly(), 1)
+        : addDaysToDateOnly(editing.startDate, 1);
+
+    if (staysOpen && !isEndDateInFuture(editing.originalEndDate)) {
+        hint.textContent = '這個活動已經過了結束日期，要繼續使用請把結束日期延到明天以後。';
+    } else if (staysOpen) {
+        hint.textContent = '結束日期最早要是明天。';
+    } else {
+        hint.textContent = '';
+    }
+}
+
+/**
+ * 顯示編輯視窗。
+ * @param {Event} event 按鈕的 click 事件，按鈕上帶有活動資訊
+ * @param {{ reopen?: boolean }} [options] reopen：預設勾選「儲存後開啟活動」
+ */
+function handleShowEditEventModal(event, { reopen = false } = {}) {
+    const button = event.target;
+    const merchantId = button.getAttribute('data-merchant-id');
+    const eventId = button.getAttribute('data-event-id');
+    if (!merchantId || !eventId) return;
+
+    const status = Number(button.getAttribute('data-status'));
+    const editing = {
+        merchantId,
+        eventId,
+        status,
+        originalName: button.getAttribute('data-event-name') || '',
+        startDate: button.getAttribute('data-start-date') || '',
+        originalEndDate: button.getAttribute('data-end-date') || '',
+    };
+    eventListState.editingEvent = editing;
+
+    const modal = document.getElementById('editEventModal');
+    const nameInput = document.getElementById('editEventName');
+    const endInput = document.getElementById('editEndMonth');
+    const reopenRow = document.getElementById('editReopenRow');
+    const reopenInput = document.getElementById('editReopen');
+    if (!modal || !nameInput || !endInput) return;
+
+    nameInput.value = editing.originalName;
+    endInput.value = editing.originalEndDate;
+
+    // 進行中的活動不需要「開啟」；其他狀態才顯示勾選
+    const canReopen = status !== EVENT_STATUS.ACTIVE;
+    if (reopenRow) {
+        reopenRow.style.display = canReopen ? 'inline-flex' : 'none';
+    }
+    if (reopenInput) {
+        reopenInput.checked = canReopen && reopen;
+    }
+    updateEditEndMonthHint();
+
+    hideError();
+    modal.style.display = 'flex';
+    setTimeout(() => {
+        // 要開啟但結束日已過期：直接讓使用者改日期
+        if (reopen && !isEndDateInFuture(editing.originalEndDate)) {
+            endInput.focus();
+            return;
+        }
+        nameInput.focus();
+        nameInput.select();
+    }, 100);
+}
+
+function handleHideEditEventModal() {
+    const modal = document.getElementById('editEventModal');
     if (modal) {
         modal.style.display = 'none';
     }
     eventListState.editingEvent = null;
 }
 
-// 處理編輯標題
-async function handleEditTitle(event) {
+// 送出編輯：只送有變動的欄位
+async function handleEditEvent(event) {
     event.preventDefault();
 
-    if (!eventListState.editingEvent || eventListState.isLoading) return;
+    const editing = eventListState.editingEvent;
+    if (!editing || eventListState.isLoading) return;
 
-    const form = event.target;
-    const formData = new FormData(form);
-    const newEventName = formData.get('eventName').trim();
+    const eventName = document.getElementById('editEventName').value.trim();
+    const endMonth = document.getElementById('editEndMonth').value;
+    const reopenInput = document.getElementById('editReopen');
+    const reopen = Boolean(
+        reopenInput &&
+            reopenInput.checked &&
+            editing.status !== EVENT_STATUS.ACTIVE
+    );
 
-    // 驗證輸入
-    if (!newEventName) {
+    if (!eventName) {
         showError('請輸入活動名稱');
         return;
     }
-
-    if (newEventName.length > 100) {
+    if (eventName.length > 100) {
         showError('活動名稱不能超過 100 個字元');
         return;
     }
-
-    if (newEventName === eventListState.editingEvent.originalName) {
-        handleHideEditTitleModal();
+    if (!endMonth) {
+        showError('請選擇結束日期');
+        return;
+    }
+    if (endMonth <= editing.startDate) {
+        showError('結束日期必須晚於開始日期');
         return;
     }
 
-    const { merchantId, eventId } = eventListState.editingEvent;
+    const nameChanged = eventName !== editing.originalName;
+    const endChanged = endMonth !== editing.originalEndDate;
+    const staysOpen = reopen || editing.status !== EVENT_STATUS.INACTIVE;
+    if (staysOpen && (endChanged || reopen) && !isEndDateInFuture(endMonth)) {
+        showError('結束日期最早要是明天');
+        return;
+    }
+
+    if (!nameChanged && !endChanged && !reopen) {
+        handleHideEditEventModal();
+        return;
+    }
+
+    const body = {};
+    if (nameChanged) body.eventName = eventName;
+    if (endChanged) body.endMonth = endMonth;
+    if (reopen) body.reopen = true;
+
+    const { merchantId, eventId } = editing;
+    const submitBtn = document.getElementById('submitEditEventBtn');
 
     try {
         eventListState.isLoading = true;
-        const submitBtn = document.getElementById('submitEditTitleBtn');
         if (submitBtn) {
             submitBtn.disabled = true;
-            submitBtn.textContent = '修改中...';
+            submitBtn.textContent = '儲存中...';
         }
-
-        console.log(
-            `Updating event title: ${eventId} for merchant: ${merchantId}`
-        );
 
         const response = await fetch(
             `/api/v1/fundraising-events/id=${encodeURIComponent(eventId)}/merchantId=${encodeURIComponent(merchantId)}`,
@@ -1041,37 +1129,33 @@ async function handleEditTitle(event) {
                 headers: buildAuthHeaders({
                     'Content-Type': 'application/json',
                 }),
-                body: JSON.stringify({
-                    eventName: newEventName,
-                }),
+                body: JSON.stringify(body),
             }
         );
 
         if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
             throw new Error(
-                errorData.message || `HTTP error! status: ${response.status}`
+                errorData.error ||
+                    errorData.message ||
+                    `HTTP error! status: ${response.status}`
             );
         }
 
-        handleHideEditTitleModal();
-
+        handleHideEditEventModal();
+        // loadEventList 在 isLoading 時會直接略過，先解除再重新載入
+        eventListState.isLoading = false;
         await loadEventList(eventListState.merchantId);
 
-        showSuccess('活動標題修改成功！');
-
-        setTimeout(() => {
-            window.location.reload();
-        }, 1500);
+        showSuccess(reopen ? '活動已更新並重新開啟！' : '活動已更新！');
     } catch (error) {
-        console.error('修改活動標題失敗:', error);
-        showError(`修改活動標題失敗：${error.message}`);
+        console.error('更新活動失敗:', error);
+        showError(`更新活動失敗：${error.message}`);
     } finally {
         eventListState.isLoading = false;
-        const submitBtn = document.getElementById('submitEditTitleBtn');
         if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.textContent = '確認修改';
+            submitBtn.textContent = '儲存';
         }
     }
 }
