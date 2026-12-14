@@ -197,7 +197,10 @@ import { signOutAll } from './js/auth-logout.js';
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     provider: 'google',
-                    callbackURL: '/login.html',
+                    // 帶完整網址：開發時前端（9000）與後端（3001）不同 port，
+                    // 相對路徑會被導回後端那個 port。非 BETTER_AUTH_URL 的來源
+                    // 需列在 ALLOWED_ORIGINS，better-auth 才會接受
+                    callbackURL: `${window.location.origin}/login.html`,
                 }),
             });
             const data = await response.json().catch(() => ({}));
