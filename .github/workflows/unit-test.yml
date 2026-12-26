@@ -31,7 +31,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # 與 .nvmrc、package.json engines 一致
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install dependencies
