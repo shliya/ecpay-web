@@ -17,6 +17,9 @@ let donationScrollState = {
 };
 let donationSourceData = [];
 const DONATION_TYPES_QUERY_PARAM = 'donationTypes';
+/** 網址帶 hideMessage=1 時只顯示名字與金額，不顯示留言（由後台工具列的開關產生） */
+const HIDE_MESSAGE_QUERY_PARAM = 'hideMessage';
+const AMOUNT_ONLY_CLASS = 'donation-list--amount-only';
 
 const DONATION_TYPE = {
     ECPAY: 1,
@@ -62,6 +65,7 @@ async function initializeApp() {
     }
 
     syncDonationTypeFilterStateFromUrl();
+    applyMessageVisibilityFromUrl();
 
     try {
         const checkResponse = await fetch(
@@ -131,6 +135,12 @@ function syncDonationTypeFilterStateFromUrl() {
         const type = Number(typeKey);
         donationTypeFilterState[type] = selectedTypeSet.has(type);
     });
+}
+
+function applyMessageVisibilityFromUrl() {
+    const url = new URL(window.location.href);
+    const hideMessage = url.searchParams.get(HIDE_MESSAGE_QUERY_PARAM) === '1';
+    document.body.classList.toggle(AMOUNT_ONLY_CLASS, hideMessage);
 }
 
 function renderFilteredDonations() {

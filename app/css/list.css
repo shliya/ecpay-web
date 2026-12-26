@@ -276,6 +276,22 @@ body {
     z-index: 20;
 }
 
+/* =========================
+   只顯示金額（網址帶 hideMessage=1）
+   藏起寶箱身體（留言＋時間），只留蓋子的名字與金額
+   ========================= */
+.donation-list--amount-only .custom-donation-message {
+    display: none;
+}
+
+.donation-list--amount-only .custom-donation-header {
+    margin-bottom: 0;
+}
+
+.donation-list--amount-only .custom-donation-card {
+    margin-bottom: 20px;
+}
+
 /* -------------------------
    動畫特效
    ------------------------- */

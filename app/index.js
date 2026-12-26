@@ -12,6 +12,9 @@ let indexState = {
     viewerDonateUrl: '',
     viewerDonateYoutubeUrl: '',
     selectedDonationTypes: [1, 2, 3, 4, 5],
+    // 錢錢列表是否顯示留言；關閉時 OBS 網址帶 hideMessage=1，只顯示金額。
+    // 不另外儲存：實況主把產生的網址貼進 OBS，設定就跟著網址走
+    showDonationMessage: true,
     largeCrowdfundingEnabled: false,
 };
 
@@ -309,13 +312,7 @@ function buildPageUrl(pageFile) {
     const merchantId = encodeURIComponent(indexState.merchantId);
     const url = new URL(pageFile, window.location.origin);
     url.searchParams.set('merchantId', merchantId);
-
-    if (pageFile === 'donate-list.html') {
-        const donationTypes = getDonationTypesQueryValue();
-        if (donationTypes) {
-            url.searchParams.set('donationTypes', donationTypes);
-        }
-    }
+    applyDonateListParams(url, pageFile);
 
     return `${url.pathname.split('/').pop()}${url.search}`;
 }
@@ -325,15 +322,24 @@ function buildFullUrl(pageFile) {
     const merchantId = encodeURIComponent(indexState.merchantId);
     const url = new URL(window.location.origin + path + pageFile);
     url.searchParams.set('merchantId', merchantId);
-
-    if (pageFile === 'donate-list.html') {
-        const donationTypes = getDonationTypesQueryValue();
-        if (donationTypes) {
-            url.searchParams.set('donationTypes', donationTypes);
-        }
-    }
+    applyDonateListParams(url, pageFile);
 
     return url.toString();
+}
+
+/** 錢錢列表的顯示選項（來源篩選、是否顯示留言）都靠網址參數帶給 OBS */
+function applyDonateListParams(url, pageFile) {
+    if (pageFile !== 'donate-list.html') {
+        return;
+    }
+
+    const donationTypes = getDonationTypesQueryValue();
+    if (donationTypes) {
+        url.searchParams.set('donationTypes', donationTypes);
+    }
+    if (!indexState.showDonationMessage) {
+        url.searchParams.set('hideMessage', '1');
+    }
 }
 
 function getDonationTypesQueryValue() {
@@ -437,6 +443,7 @@ function renderToolbar(config) {
         if (link.type === 'page-url' && config.file === 'donate-list.html') {
             const checkboxRow = createDonationTypeCheckboxRow(input);
             group.appendChild(checkboxRow);
+            group.appendChild(createDonationMessageToggleRow(input));
         }
 
         linksEl.appendChild(group);
@@ -470,6 +477,32 @@ function createDonationTypeCheckboxRow(linkInput) {
         item.appendChild(text);
         row.appendChild(item);
     });
+
+    return row;
+}
+
+function createDonationMessageToggleRow(linkInput) {
+    const row = document.createElement('div');
+    row.className = 'toolbar-checkbox-row';
+
+    const item = document.createElement('label');
+    item.className = 'toolbar-checkbox-item';
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = indexState.showDonationMessage;
+    checkbox.addEventListener('change', () => {
+        indexState.showDonationMessage = checkbox.checked;
+        linkInput.value = getLinkUrl('page-url', 'donate-list.html');
+        refreshDonateListFrameUrl();
+    });
+
+    const text = document.createElement('span');
+    text.textContent = '顯示留言（取消勾選則只顯示金額）';
+
+    item.appendChild(checkbox);
+    item.appendChild(text);
+    row.appendChild(item);
 
     return row;
 }
