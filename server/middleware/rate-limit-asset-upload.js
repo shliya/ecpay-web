@@ -1,4 +1,4 @@
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 const UPLOAD_WINDOW_MS = 10 * 60 * 1000;
 const UPLOAD_MAX_REQUESTS = 30;
