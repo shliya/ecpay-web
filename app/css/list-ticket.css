@@ -1,0 +1,138 @@
+/* =========================
+   錢錢列表：票券樣式（網址帶 style=ticket）
+   橫式排列；左側票根顯示金額，右側顯示名字與留言
+   ========================= */
+
+/* list.css 用 * { font-family: ... !important } 強制像素字，這裡要蓋過去 */
+.donation-style--ticket * {
+    font-family:
+        'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui,
+        sans-serif !important;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+.donation-style--ticket .donation-list {
+    max-width: none;
+    margin: 0;
+    padding: 16px;
+}
+
+/* 橫式：最新一筆在最左邊，超出 OBS 畫面寬度的部分直接裁掉 */
+.donation-style--ticket .donation-list-inner {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 18px;
+    overflow: hidden;
+    padding: 4px 4px 10px;
+}
+
+/* 依金額分級的票根顏色（分級門檻與寶箱樣式相同） */
+.ticket-tier-1 { --ticket-color: #a9bfe3; }
+.ticket-tier-2 { --ticket-color: #a6d8e3; }
+.ticket-tier-3 { --ticket-color: #a8dcc3; }
+.ticket-tier-4 { --ticket-color: #f2d98f; }
+.ticket-tier-5 { --ticket-color: #f6bc93; }
+.ticket-tier-6 { --ticket-color: #eea6c4; }
+.ticket-tier-7 { --ticket-color: #ee9a9a; }
+
+.ticket-card {
+    --ticket-stub-width: 92px;
+    --ticket-notch: 7px;
+    flex: 0 0 260px;
+    height: 84px;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.18));
+    animation: slideIn 0.3s ease-out;
+}
+
+/* 票根與本體交界處上下各挖一個半圓：上下兩半各用一張遮罩 */
+.ticket-shape {
+    display: flex;
+    height: 100%;
+    border-radius: 12px;
+    background: #ffffff;
+    overflow: hidden;
+    -webkit-mask:
+        radial-gradient(
+                circle var(--ticket-notch) at var(--ticket-stub-width) 0,
+                transparent 98%,
+                #000 100%
+            )
+            top / 100% 51% no-repeat,
+        radial-gradient(
+                circle var(--ticket-notch) at var(--ticket-stub-width) 100%,
+                transparent 98%,
+                #000 100%
+            )
+            bottom / 100% 51% no-repeat;
+    mask:
+        radial-gradient(
+                circle var(--ticket-notch) at var(--ticket-stub-width) 0,
+                transparent 98%,
+                #000 100%
+            )
+            top / 100% 51% no-repeat,
+        radial-gradient(
+                circle var(--ticket-notch) at var(--ticket-stub-width) 100%,
+                transparent 98%,
+                #000 100%
+            )
+            bottom / 100% 51% no-repeat;
+}
+
+.ticket-stub {
+    flex: 0 0 var(--ticket-stub-width);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    box-sizing: border-box;
+    background: var(--ticket-color);
+    border-right: 2px dashed rgba(255, 255, 255, 0.9);
+}
+
+.ticket-amount {
+    color: #33363f;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+}
+
+.ticket-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 10px 14px;
+}
+
+.ticket-name {
+    color: #3a3d4a;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ticket-message {
+    color: #5b5f6b;
+    font-size: 12.5px;
+    line-height: 1.45;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* 沒有留言、或開了「只顯示金額」：只留名字，垂直置中 */
+.ticket-card--no-message .ticket-message,
+.donation-list--amount-only .ticket-message {
+    display: none;
+}
