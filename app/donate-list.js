@@ -5,6 +5,7 @@ let isInitialized = false;
 // 在檔案最上方引入 CSS
 import './css/common.css';
 import './css/list.css';
+import './css/list-ticket.css';
 import ActiveStatusKeeper from './js/active-keeper.js';
 import { signOutAll } from './js/auth-logout.js';
 
@@ -20,6 +21,18 @@ const DONATION_TYPES_QUERY_PARAM = 'donationTypes';
 /** 網址帶 hideMessage=1 時只顯示名字與金額，不顯示留言（由後台工具列的開關產生） */
 const HIDE_MESSAGE_QUERY_PARAM = 'hideMessage';
 const AMOUNT_ONLY_CLASS = 'donation-list--amount-only';
+
+/**
+ * 卡片樣式（網址參數 style，由後台工具列的「樣式」下拉選單產生）：
+ *   chest  像素寶箱，直式排列（預設，未帶參數的舊網址都是這個）
+ *   ticket 票券，橫式排列
+ */
+const STYLE_QUERY_PARAM = 'style';
+const DONATION_LIST_STYLE = {
+    CHEST: 'chest',
+    TICKET: 'ticket',
+};
+let currentListStyle = DONATION_LIST_STYLE.CHEST;
 
 const DONATION_TYPE = {
     ECPAY: 1,
@@ -66,6 +79,7 @@ async function initializeApp() {
 
     syncDonationTypeFilterStateFromUrl();
     applyMessageVisibilityFromUrl();
+    applyListStyleFromUrl();
 
     try {
         const checkResponse = await fetch(
@@ -143,6 +157,21 @@ function applyMessageVisibilityFromUrl() {
     document.body.classList.toggle(AMOUNT_ONLY_CLASS, hideMessage);
 }
 
+function applyListStyleFromUrl() {
+    const url = new URL(window.location.href);
+    const style = url.searchParams.get(STYLE_QUERY_PARAM);
+    currentListStyle = Object.values(DONATION_LIST_STYLE).includes(style)
+        ? style
+        : DONATION_LIST_STYLE.CHEST;
+    document.body.classList.add(`donation-style--${currentListStyle}`);
+}
+
+function getCardRenderer() {
+    return currentListStyle === DONATION_LIST_STYLE.TICKET
+        ? { create: createTicketCard, update: updateTicketCard }
+        : { create: createDonationCard, update: updateDonationCard };
+}
+
 function renderFilteredDonations() {
     const filteredDonations = donationSourceData.filter(donation =>
         isDonationTypeEnabled(donation)
@@ -179,6 +208,7 @@ function updateDonationList(donations) {
             return;
         }
 
+        const renderer = getCardRenderer();
         const needRebuild =
             !inner || inner.children.length !== donations.length;
 
@@ -186,7 +216,7 @@ function updateDonationList(donations) {
             inner.innerHTML = '';
 
             donations.forEach((donation, index) => {
-                inner.appendChild(createDonationCard(donation, index));
+                inner.appendChild(renderer.create(donation, index));
             });
 
             donationScrollState.inner = inner;
@@ -194,7 +224,7 @@ function updateDonationList(donations) {
             donationScrollState.lastData = donations;
         } else {
             for (let i = 0; i < donations.length; i++) {
-                updateDonationCard(inner.children[i], donations[i]);
+                renderer.update(inner.children[i], donations[i]);
             }
             donationScrollState.lastData = donations;
         }
@@ -291,6 +321,63 @@ function updateDonationCard(card, donation) {
     if (timeEl) {
         timeEl.textContent = createdAt;
     }
+}
+
+// ---------- 票券樣式 ----------
+// 左側票根顯示金額（依金額分級上色），右側顯示名字與留言；不顯示時間與頭像
+
+function formatTicketAmount(amount) {
+    // en-US 才會顯示 NT$ 前綴（zh-TW 只顯示 $）
+    return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'TWD',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+    }).format(amount);
+}
+
+function createTicketCard(donation) {
+    const card = document.createElement('div');
+
+    const stub = document.createElement('div');
+    stub.className = 'ticket-stub';
+    const amountEl = document.createElement('span');
+    amountEl.className = 'ticket-amount';
+    stub.appendChild(amountEl);
+
+    const body = document.createElement('div');
+    body.className = 'ticket-body';
+    const nameEl = document.createElement('div');
+    nameEl.className = 'ticket-name';
+    const messageEl = document.createElement('div');
+    messageEl.className = 'ticket-message';
+    body.appendChild(nameEl);
+    body.appendChild(messageEl);
+
+    // 外層負責陰影，內層負責打孔遮罩（遮罩會連陰影一起裁掉，所以分兩層）
+    const shape = document.createElement('div');
+    shape.className = 'ticket-shape';
+    shape.appendChild(stub);
+    shape.appendChild(body);
+    card.appendChild(shape);
+
+    updateTicketCard(card, donation);
+    return card;
+}
+
+function updateTicketCard(card, donation) {
+    const amount = parseInt(donation.cost) || 0;
+    const message = donation.message || '';
+
+    card.className = `ticket-card ticket-tier-${getCustomTierClass(amount)}`;
+    card.classList.toggle('ticket-card--no-message', !message);
+
+    card.querySelector('.ticket-amount').textContent =
+        formatTicketAmount(amount);
+    const nameEl = card.querySelector('.ticket-name');
+    nameEl.textContent = donation.name ? donation.name : 'ID匿名';
+    nameEl.title = nameEl.textContent;
+    card.querySelector('.ticket-message').textContent = message;
 }
 
 function formatAmount(amount) {
