@@ -1,4 +1,4 @@
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 const LOGIN_WINDOW_MS = 60 * 60 * 1000;
 const LOGIN_MAX_REQUESTS = 100;
